@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [nutrition-latest]
+    branches: [nutrition-latest, "v0/**"]
   workflow_dispatch:
 jobs:
   apk:
