@@ -51,7 +51,8 @@ export default function Nutrition() {
   const shots = useNutrition(s => s.shots)
   const sleepLog = useNutrition(s => s.sleep)
   const water = useNutrition(s => s.water)
-  const { removeEntry, addEntries, touchTemplate, addWater, undoWater, setGoals, saveTemplate, addShot, removeShot, setShots } = useNutrition.getState()
+  const dayType = useNutrition(s => s.dayType)
+  const { removeEntry, addEntries, touchTemplate, addWater, undoWater, setGoals, setDayType, saveTemplate, addShot, removeShot, setShots } = useNutrition.getState()
   const [tab, setTab] = useState('today')
   const [day, setDay] = useState(todayISO())
   const [sheet, setSheet] = useState(null)          // null | { tab }
@@ -188,8 +189,11 @@ export default function Nutrition() {
 
     {tab === 'goals' && <>
       <div className="card ng-form">
+        <div className="ng-seg" role="radiogroup" aria-label="Goal profile">{[['training', 'Training day goals'], ['rest', 'Rest day goals']].map(([k, l]) =>
+          <button key={k} role="radio" aria-checked={dayType === k} className={dayType === k ? 'on' : ''} onClick={() => { tap(); setDayType(k) }}>{l}</button>)}</div>
         {[['kcal', 'Calories'], ['p', 'Protein (g)'], ['c', 'Carbs (g)'], ['f', 'Fat (g)'], ['water', 'Water (ml)']].map(([k, l]) =>
-          <label className="ng-f" key={k}><span>{l}</span><input className="ng-in" inputMode="numeric" defaultValue={goals[k]} onBlur={e => { const n = parseFloat(e.target.value); if (n > 0) setGoals({ [k]: n }) }} /></label>)}
+          <label className="ng-f" key={dayType + k}><span>{l}</span><input className="ng-in" inputMode="numeric" defaultValue={goals[k]} onBlur={e => { const n = parseFloat(e.target.value); if (n > 0) setGoals({ [k]: n }) }} /></label>)}
+        <p className="ng-muted">The profile you pick here is the one the Diary, rings and tips use.</p>
       </div>
 
       <MeetSettings />

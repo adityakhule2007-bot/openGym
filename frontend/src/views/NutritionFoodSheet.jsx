@@ -44,6 +44,8 @@ function Detail({ food, day, scanned, onBack, onClose, onEdit, onAdded, onFix })
   const addEntry = useNutrition(s => s.addEntry)
   const saveFood = useNutrition(s => s.saveFood)
   const mine = useNutrition(s => s.customFoods.some(c => c.id === food.id))
+  const fav = useNutrition(s => s.favorites.some(c => c.id === food.id))
+  const toggleFavorite = useNutrition(s => s.toggleFavorite)
   const units = unitsFor(food)
   const d = defaultAmount(food)
   const [unitId, setUnitId] = useState(d.unit)
@@ -60,7 +62,10 @@ function Detail({ food, day, scanned, onBack, onClose, onEdit, onAdded, onFix })
   return <div className="ng-detail">
     <div className="ng-sheet-hd"><button className="iconbtn" onClick={onBack} aria-label="Back"><Icon name="chevronLeft" /></button>
       <div className="ng-title"><b>{food.n}</b>{food.src && <small>{food.src}{scanned && food.ean ? ' · ' + food.ean : ''}</small>}</div>
-      {food.custom ? <button className="iconbtn" onClick={() => onEdit(food)} aria-label="Edit food"><Icon name="pencil" /></button> : <span style={{ width: 36 }} />}</div>
+      <div className="ng-row">
+        <button className={'iconbtn' + (fav ? ' on' : '')} onClick={() => { tap(); toggleFavorite(food) }} aria-pressed={fav} aria-label={fav ? 'Remove from favourites' : 'Add to favourites'}><Icon name="star" /></button>
+        {food.custom ? <button className="iconbtn" onClick={() => onEdit(food)} aria-label="Edit food"><Icon name="pencil" /></button> : null}
+      </div></div>
     {food.partial && <div className="ng-warnbox"><b>Check this against the pack</b>
       <p>Open Food Facts has only some of this label{food.v[0] > 0 && food.v[1] + food.v[2] + food.v[3] === 0 ? ' (calories but no protein, carbs or fat)' : ' (calories were worked out from the macros)'}. Fix the numbers once and every later scan uses yours.</p>
       <button className="ng-link" onClick={() => onFix(food)}>Fix and save to My foods</button></div>}
@@ -119,6 +124,7 @@ function MealsTab({ day, onClose }) {
 export default function FoodSheet({ day, onClose, startTab = 'search', startScan = false }) {
   const customFoods = useNutrition(s => s.customFoods)
   const recentFoods = useNutrition(s => s.recentFoods)
+  const favorites = useNutrition(s => s.favorites)
   const addEntry = useNutrition(s => s.addEntry)
   const saveFood = useNutrition(s => s.saveFood)
   const deleteFood = useNutrition(s => s.deleteFood)
@@ -242,6 +248,7 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
           {bc.draft && (bc.s === 'notfound' || bc.s === 'nonutrition' || bc.s === 'network') && bc.draft.ean && <button className="ng-btn" onClick={() => setForm(bc.draft)}>Add it as a custom food</button>}
         </div>}
         <div className="ng-list">
+          {!q.trim() && favorites.length > 0 && <><div className="ng-sec">Favourites</div>{favorites.slice(0, 12).map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }} />)}</>}
           {!q.trim() && recentFoods.length > 0 && <><div className="ng-sec">Recent</div>{recentFoods.slice(0, 12).map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }} />)}</>}
           {!q.trim() && !recentFoods.length && <p className="ng-muted">{core ? core.length : '…'} built-in foods and dishes (IFCT 2017), a ~40,000-item library, and Open Food Facts online. Search by name, scan a barcode, or read one from a photo.</p>}
           {q.trim() && !looksLikeBarcode(q) && !results.length && core && <p className="ng-muted">Nothing found on this phone.</p>}

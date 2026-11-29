@@ -10,7 +10,7 @@ html[data-glass-tint="ocean"] { --g1: 10,132,255; --g2: 64,200,224; --g3: 94,92,
 html[data-glass-tint="forest"] { --g1: 48,209,88; --g2: 64,200,224; --g3: 255,214,10 }
 html[data-glass-tint="rose"] { --g1: 255,55,95; --g2: 191,90,242; --g3: 255,159,10 }
 html[data-glass-tint="graphite"] { --g1: 142,142,147; --g2: 99,99,102; --g3: 174,174,178 }
-html[data-glass="1"] body {
+html[data-glass="1"] {
   background:
     radial-gradient(70% 45% at 8% -5%, rgba(var(--g1),.32), transparent 70%),
     radial-gradient(60% 45% at 100% 22%, rgba(var(--g2),.26), transparent 70%),
@@ -19,6 +19,7 @@ html[data-glass="1"] body {
     var(--bg);
   background-attachment: fixed;
 }
+html[data-glass="1"] body { background: transparent }
 html[data-glass="1"] {
   --surface: rgba(255,255,255,.075);
   --surface-2: rgba(255,255,255,.14);
@@ -27,7 +28,7 @@ html[data-glass="1"] {
   --sep: rgba(255,255,255,.14);
   --glass-edge: inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(255,255,255,.05), inset 0 0 0 1px rgba(255,255,255,.09), 0 18px 40px rgba(0,0,0,.34);
 }
-html[data-glass="1"][data-theme="light"] body {
+html[data-glass="1"][data-theme="light"] {
   background:
     radial-gradient(70% 45% at 8% -5%, rgba(var(--g1),.28), transparent 70%),
     radial-gradient(60% 45% at 100% 22%, rgba(var(--g2),.2), transparent 70%),
@@ -95,18 +96,18 @@ html[data-amoled="1"][data-glass="1"][data-theme="dark"][data-glass-tint] {
 }
 html[data-amoled="1"][data-glass="1"][data-theme="dark"] .card::before, html[data-amoled="1"][data-glass="1"][data-theme="dark"] .ng-tip::before { background: linear-gradient(140deg, rgba(255,255,255,.08), rgba(255,255,255,0) 36%) }
 
-/* Live wave: two slow silk ribbons behind the app, drawn as a mask so they take the glass tint.
-   Transform-only animation (compositor), paused for reduced motion or when animations are switched off in the app. */
-html[data-wave="1"] body::before, html[data-wave="1"] body::after {
-  content: ''; position: fixed; z-index: -1; pointer-events: none; left: 0; top: 14vh; width: 200vw; height: 62vh;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 600' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath stroke-width='2.2' opacity='0.9' d='M0 300 C200 170 400 430 800 300 C1000 170 1200 430 1600 300'/%3E%3Cpath stroke-width='2.0' opacity='0.79' d='M0 314 C200 184 400 444 800 314 C1000 184 1200 444 1600 314'/%3E%3Cpath stroke-width='1.8' opacity='0.68' d='M0 328 C200 198 400 458 800 328 C1000 198 1200 458 1600 328'/%3E%3Cpath stroke-width='1.6' opacity='0.57' d='M0 342 C200 212 400 472 800 342 C1000 212 1200 472 1600 342'/%3E%3Cpath stroke-width='1.4' opacity='0.46' d='M0 356 C200 226 400 486 800 356 C1000 226 1200 486 1600 356'/%3E%3Cpath stroke-width='1.2' opacity='0.35' d='M0 370 C200 240 400 500 800 370 C1000 240 1200 500 1600 370'/%3E%3Cpath stroke-width='1.0' opacity='0.24' d='M0 384 C200 254 400 514 800 384 C1000 254 1200 514 1600 384'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 600' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath stroke-width='2.2' opacity='0.9' d='M0 300 C200 170 400 430 800 300 C1000 170 1200 430 1600 300'/%3E%3Cpath stroke-width='2.0' opacity='0.79' d='M0 314 C200 184 400 444 800 314 C1000 184 1200 444 1600 314'/%3E%3Cpath stroke-width='1.8' opacity='0.68' d='M0 328 C200 198 400 458 800 328 C1000 198 1200 458 1600 328'/%3E%3Cpath stroke-width='1.6' opacity='0.57' d='M0 342 C200 212 400 472 800 342 C1000 212 1200 472 1600 342'/%3E%3Cpath stroke-width='1.4' opacity='0.46' d='M0 356 C200 226 400 486 800 356 C1000 226 1200 486 1600 356'/%3E%3Cpath stroke-width='1.2' opacity='0.35' d='M0 370 C200 240 400 500 800 370 C1000 240 1200 500 1600 370'/%3E%3Cpath stroke-width='1.0' opacity='0.24' d='M0 384 C200 254 400 514 800 384 C1000 254 1200 514 1600 384'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  background: linear-gradient(90deg, rgba(var(--g1),0), rgba(var(--g1),.85) 25%, rgba(var(--g3),.7) 50%, rgba(var(--g1),.85) 75%, rgba(var(--g1),0));
-  opacity: .55; will-change: transform; animation: ng-wave 48s linear infinite;
-}
-html[data-wave="1"] body::after { top: 30vh; height: 54vh; opacity: .35; transform: scaleY(-1); animation-duration: 72s; animation-direction: reverse }
-html[data-wave="1"][data-theme="light"] body::before, html[data-wave="1"][data-theme="light"] body::after { opacity: .25 }
-@keyframes ng-wave { from { transform: translate3d(0,0,0) } to { transform: translate3d(-50%,0,0) } }
-@keyframes ng-wave-flip { from { transform: scaleY(-1) translate3d(0,0,0) } to { transform: scaleY(-1) translate3d(-50%,0,0) } }
-html[data-wave="1"] body::after { animation-name: ng-wave-flip }
-@media (prefers-reduced-motion: reduce) { html[data-wave="1"] body::before, html[data-wave="1"] body::after { animation: none } }
-html[data-ng-motion="0"][data-wave="1"] body::before, html[data-ng-motion="0"][data-wave="1"] body::after { animation: none }
+/* Live wave: drifting silk ribbons and two soft swells behind the app (components/LiveWave.jsx).
+   It is a real fixed layer at z-index -1: above the glow painted on <html>, below everything else (body is transparent in glass).
+   Transform-only animation; stopped by the in-app "Small animations" switch or the phone's reduced-motion setting. */
+.live-wave { display: none }
+html[data-wave="1"] .live-wave { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none }
+.lw { position: absolute; left: 0; width: 100%; animation: lw-bob var(--bob-s, 14s) ease-in-out infinite alternate; will-change: transform }
+.lw-track { width: 200%; height: 100%; animation: lw-drift var(--dur, 40s) linear infinite; will-change: transform }
+.lw-track svg { display: block; width: 100%; height: 100% }
+.lw.c1 { color: rgb(var(--g1)) }
+.lw.c2 { color: rgb(var(--g3)) }
+html[data-wave="1"][data-theme="light"] .live-wave { opacity: .6 }
+@keyframes lw-drift { to { transform: translate3d(-50%, 0, 0) } }
+@keyframes lw-bob { from { transform: translate3d(0, calc(var(--bob, 12px) * -1), 0) } to { transform: translate3d(0, var(--bob, 12px), 0) } }
+@media (prefers-reduced-motion: reduce) { .lw, .lw-track { animation: none } }
+html[data-ng-motion="0"] .lw, html[data-ng-motion="0"] .lw-track { animation: none }

@@ -7,12 +7,12 @@ import { cleanMeet } from './meet.js'
 import { MAX_TEMPLATES } from './templates.js'
 
 const KEY = 'opengym:nutrition:v1'
-const EMPTY = { entries: [], water: [], recentFoods: [], customFoods: [], goals: DEFAULT_GOALS, templates: [], shots: [], meet: null, caffeine: [], neuroFuel: {}, sleep: [] }
+const EMPTY = { entries: [], water: [], recentFoods: [], customFoods: [], goals: DEFAULT_GOALS, templates: [], shots: [], meet: null, caffeine: [], neuroFuel: {}, sleep: [], favorites: [], dayType: 'training', trainingGoals: DEFAULT_GOALS, restGoals: DEFAULT_GOALS }
 const arr = a => (Array.isArray(a) ? a : [])
 const load = () => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY))
-    if (s && Array.isArray(s.entries)) return { ...EMPTY, ...s, recentFoods: arr(s.recentFoods), customFoods: arr(s.customFoods), templates: arr(s.templates), shots: arr(s.shots), caffeine: arr(s.caffeine), sleep: arr(s.sleep), neuroFuel: s.neuroFuel && typeof s.neuroFuel === 'object' ? s.neuroFuel : {}, meet: cleanMeet(s.meet), goals: { ...DEFAULT_GOALS, ...s.goals } }
+    if (s && Array.isArray(s.entries)) return { ...EMPTY, ...s, recentFoods: arr(s.recentFoods), customFoods: arr(s.customFoods), templates: arr(s.templates), shots: arr(s.shots), caffeine: arr(s.caffeine), sleep: arr(s.sleep), neuroFuel: s.neuroFuel && typeof s.neuroFuel === 'object' ? s.neuroFuel : {}, meet: cleanMeet(s.meet), favorites: arr(s.favorites), dayType: s.dayType === 'rest' ? 'rest' : 'training', goals: { ...DEFAULT_GOALS, ...s.goals }, trainingGoals: { ...DEFAULT_GOALS, ...(s.trainingGoals || s.goals) }, restGoals: { ...DEFAULT_GOALS, ...(s.restGoals || s.goals) } }
   } catch { /* start empty */ }
   return { ...EMPTY }
 }
@@ -22,7 +22,7 @@ let timer = 0
 const write = () => {
   timer = 0
   const s = useNutrition.getState()
-  try { localStorage.setItem(KEY, JSON.stringify({ entries: s.entries, water: s.water, recentFoods: s.recentFoods, customFoods: s.customFoods, goals: s.goals, templates: s.templates, shots: s.shots, meet: s.meet, caffeine: s.caffeine, neuroFuel: s.neuroFuel, sleep: s.sleep })) } catch { /* quota: keep in memory */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ entries: s.entries, water: s.water, recentFoods: s.recentFoods, customFoods: s.customFoods, goals: s.goals, templates: s.templates, shots: s.shots, meet: s.meet, caffeine: s.caffeine, neuroFuel: s.neuroFuel, sleep: s.sleep, favorites: s.favorites, dayType: s.dayType, trainingGoals: s.trainingGoals, restGoals: s.restGoals })) } catch { /* quota: keep in memory */ }
 }
 const save = () => { if (!timer) timer = setTimeout(write, 300) }
 if (typeof window !== 'undefined') {
@@ -46,7 +46,19 @@ export const useNutrition = create((set, get) => ({
   removeEntry: id => { set({ entries: get().entries.filter(e => e.id !== id) }); save(get()) },
   addWater: (ml, at = Date.now()) => { set({ water: [...get().water, { id: uid(), at, ml }] }); save(get()) },
   undoWater: day => { const last = get().water.filter(x => x.at >= day.from && x.at < day.to).sort((a, b) => b.at - a.at)[0]; if (last) { set({ water: get().water.filter(x => x.id !== last.id) }); save(get()) } },
-  setGoals: g => { set({ goals: { ...get().goals, ...g } }); save(get()) },
+  // goals are the ones in force; they are also kept in the profile of the chosen day type (training / rest).
+  setGoals: g => {
+    const goals = { ...get().goals, ...g }
+    set({ goals, [get().dayType === 'rest' ? 'restGoals' : 'trainingGoals']: goals }); save(get())
+  },
+  setDayType: t => {
+    const dayType = t === 'rest' ? 'rest' : 'training'
+    set({ dayType, goals: dayType === 'rest' ? get().restGoals : get().trainingGoals }); save(get())
+  },
+  toggleFavorite: f => {
+    const has = get().favorites.some(x => x.id === f.id)
+    set({ favorites: has ? get().favorites.filter(x => x.id !== f.id) : [strip(f), ...get().favorites].slice(0, 100) }); save(get())
+  },
   // My foods: custom foods and any food saved from search / Open Food Facts.
   saveFood: f => {
     const food = strip({ ...f, id: f.id && f.custom ? f.id : 'c' + uid(), custom: true, src: f.src || 'My foods' })
@@ -77,7 +89,11 @@ export const useNutrition = create((set, get) => ({
 
   // Diet backup import: data comes from backup.js (already validated). Fields a backup does not carry stay as they are.
   setData: d => {
-    set({ entries: d.entries, water: d.water, customFoods: d.customFoods, recentFoods: d.recentFoods, goals: d.goals,
+    const dayType = d.dayType ?? get().dayType
+    const trainingGoals = d.trainingGoals ?? get().trainingGoals, restGoals = d.restGoals ?? get().restGoals
+    set({ entries: d.entries, water: d.water, customFoods: d.customFoods, recentFoods: d.recentFoods,
+      favorites: d.favorites ?? get().favorites, dayType, trainingGoals, restGoals,
+      goals: d.trainingGoals || d.restGoals ? (dayType === 'rest' ? restGoals : trainingGoals) : d.goals,
       templates: d.templates ?? get().templates, meet: d.meet === undefined ? get().meet : d.meet,
       caffeine: d.caffeine ?? get().caffeine, sleep: d.sleep ?? get().sleep, neuroFuel: d.neuroFuel ?? get().neuroFuel })
     save(get())
