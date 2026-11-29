@@ -1,3 +1,12 @@
+> **This is Aditya's build of openGym with the nutrition tracker** (a fork of [DuarteSantos8/openGym](https://github.com/DuarteSantos8/openGym)). Everything is in this one repo.
+>
+> | | |
+> |---|---|
+> | Android app | [Download the latest APK](https://github.com/adityakhule2007-bot/openGym/releases/tag/apk-latest) (debug build, sideload) |
+> | Web version | [open-gym-liquid-glass.vercel.app](https://open-gym-liquid-glass.vercel.app) |
+> | Code | `main` branch of this repo (nutrition: `frontend/src/views/Nutrition*.jsx`, `frontend/src/lib/nutrition/`) |
+> | Build logs | [Actions, Build APK](https://github.com/adityakhule2007-bot/openGym/actions/workflows/apk.yml) |
+
 <div align="center">
 
 <p>

@@ -1,12 +1,14 @@
 name: Build APK
 on:
   push:
-    branches: [nutrition-latest, "v0/**"]
+    branches: [main, nutrition-latest, "v0/**"]
   workflow_dispatch:
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write   # to publish the APK as a Release on main
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,3 +25,15 @@ jobs:
         with:
           name: open-gym-apk
           path: frontend/android/app/build/outputs/apk/sideload/debug/*.apk
+      # One stable download link: Releases > "apk-latest" always holds the newest build of main.
+      - name: Publish APK to the apk-latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp frontend/android/app/build/outputs/apk/sideload/debug/*.apk openGym-nutrition.apk
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest openGym-nutrition.apk \
+            --target "$GITHUB_SHA" \
+            --title "Latest APK (debug build)" \
+            --notes "Debug build of main at ${GITHUB_SHA::9}. Sideload only: allow installs from unknown sources, then open the file."
