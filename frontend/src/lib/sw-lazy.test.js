@@ -49,10 +49,22 @@ describe('the worker keeps the on-demand code too', () => {
     expect([...cache.keys()]).not.toContain('./assets/media-ingest-x.js')   // a login page is not the ingest
   })
 
-  it('an unstamped worker (dev, tests) has nothing extra to fetch', async () => {
+  it('an unstamped worker (dev, tests) has no extra code to fetch, only the food library', async () => {
     const asked = []
     await install(source, async u => { asked.push(String(u)); return String(u) === 'index.html' ? ok(shell) : ok('') })
-    expect(asked).toEqual(['index.html', './assets/index-new.js'])
+    expect(asked).toEqual(['index.html', './assets/index-new.js', 'nutrition/foods-core.json', 'nutrition/foods-more.json'])
+  })
+
+  it('keeps the built-in food library for offline, and an install survives it not coming', async () => {
+    const cache = await install(source, async u => String(u) === 'index.html' ? ok(shell) : ok('{}'))
+    expect([...cache.keys()]).toEqual(expect.arrayContaining(['nutrition/foods-core.json', 'nutrition/foods-more.json']))
+    const flaky = await install(source, async u => {
+      if (String(u) === 'index.html') return ok(shell)
+      if (String(u).includes('foods-more')) throw new TypeError('network down')
+      return ok('{}')
+    })
+    expect([...flaky.keys()]).toContain('index.html')                       // the install went through
+    expect([...flaky.keys()]).not.toContain('nutrition/foods-more.json')    // and nothing half-cached
   })
 
   it('the build lists code and styles, not the language packs (but the English steps)', () => {

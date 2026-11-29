@@ -85,7 +85,8 @@
 .ng-sheet-hd { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; font-size:17px }
 .ng-sheet-hd .iconbtn { width:36px; height:36px }
 .ng-title { flex:1; text-align:center; min-width:0 } .ng-title b { display:block; font-size:16px; line-height:1.2 } .ng-title small { color:var(--label-2); font-size:12px }
-.ng-in { width:100%; box-sizing:border-box; padding:12px 14px; border-radius:var(--r-lg); border:var(--hair) solid var(--sep); background:var(--surface); color:var(--label); font:inherit; font-size:16px }
+.ng-in { width:100%; min-width:0; box-sizing:border-box; padding:12px 14px; border-radius:var(--r-lg); border:var(--hair) solid var(--sep); background:var(--surface); color:var(--label); font:inherit; font-size:16px }
+.ng-in[type="date"], .ng-in[type="time"] { padding-inline:10px }
 .ng-searchrow { display:flex; gap:8px; align-items:center } .ng-scan { width:46px; height:46px; flex:none }
 .ng-list { display:grid; margin-top:8px }
 .ng-item { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; border:0; background:none; color:var(--label); font:inherit; padding:11px 2px; border-top:var(--hair) solid var(--sep) }
@@ -101,14 +102,16 @@
 .ng-macros { display:flex; justify-content:center; gap:14px; flex-wrap:wrap; font-size:13.5px; color:var(--label-2) } .ng-macros b { color:var(--label); margin-left:3px }
 .ng-macros i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px }
 .ng-macros .mp i { background:var(--ng-p1) } .ng-macros .mc i { background:var(--ng-c1) } .ng-macros .mf i { background:var(--ng-f1) }
-.ng-amount { display:grid; grid-template-columns:42px 1fr 42px 1.4fr; gap:8px; align-items:center } .ng-amount .iconbtn { width:42px; height:42px } .ng-amount input { text-align:center }
+.ng-amount { display:grid; grid-template-columns:42px minmax(0, 1fr) 42px minmax(0, 1.4fr); gap:8px; align-items:center } .ng-amount .iconbtn { width:42px; height:42px } .ng-amount input { text-align:center }
 .ng-acc { display:flex; width:100%; justify-content:space-between; align-items:center; border:0; border-top:var(--hair) solid var(--sep); background:none; color:var(--label); font:inherit; font-weight:600; padding:13px 2px; margin-top:6px }
 .ng-label { display:grid } .ng-lrow { display:grid; grid-template-columns:1fr auto 44px; gap:8px; padding:6px 0; font-size:14px; border-top:var(--hair) solid var(--sep) } .ng-lrow small { color:var(--label-2); text-align:right }
 
 /* forms */
-.ng-form { display:grid; gap:12px } .ng-form > .ng-btn { margin-top:4px }
-.ng-f { display:grid; gap:5px; font-size:12.5px; color:var(--label-2) } .ng-f span i { margin-left:5px; opacity:.7 }
-.ng-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px } .ng-xs { align-items:center }
+/* minmax(0, 1fr): a bare 1fr cannot shrink below its content, and date/time inputs are wider than half a phone card, so the card used to grow past the screen */
+.ng-form { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px } .ng-form > .ng-btn { margin-top:4px }
+.ng-f { display:grid; gap:5px; min-width:0; font-size:12.5px; color:var(--label-2) } .ng-f span i { margin-left:5px; opacity:.7 }
+.ng-grid2 { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px } .ng-xs { align-items:center }
+@media (max-width:340px) { .ng-dates { grid-template-columns:minmax(0, 1fr) } }
 .ng-toggle { display:flex !important; grid-auto-flow:column; align-items:center; justify-content:flex-start; gap:10px !important; color:var(--label) !important; font-size:15px !important }
 .ng-toggle input { width:20px; height:20px; accent-color:var(--acc) }
 .ng-hero.card, .ng-water, .ng-meal { margin-bottom:12px }

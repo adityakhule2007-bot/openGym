@@ -55,14 +55,14 @@ export function MeetSettings() {
     <div className="ng-cardhd"><b>Meet week</b><small>{meet ? (left > 0 ? `${left} day${left === 1 ? '' : 's'} to go` : left === 0 ? 'Meet day' : 'Meet is over') : 'Not set'}</small></div>
     {!meet && <>
       <p className="ng-muted">Date not announced yet? Enter your best guess. You can change it any time and the plan moves with it.</p>
-      <div className="ng-grid2">
+      <div className="ng-grid2 ng-dates">
         <label className="ng-f"><span>Meet is in (days)</span><input className="ng-in" inputMode="numeric" value={days} onChange={e => setDays(e.target.value.replace(/\D/g, '').slice(0, 3))} /></label>
         <label className="ng-f"><span>or pick the date</span><input className="ng-in" type="date" min={today} onChange={e => validIso(e.target.value) && setMeet({ date: e.target.value, first: '09:00', level: 'gentle', use: true })} /></label>
       </div>
       <button className="ng-btn" disabled={!(parseInt(days, 10) >= 0)} onClick={() => setMeet({ date: addDaysIso(today, parseInt(days, 10)), first: '09:00', level: 'gentle', use: true })}>Start meet-week plan</button>
     </>}
     {meet && <>
-      <div className="ng-grid2">
+      <div className="ng-grid2 ng-dates">
         <label className="ng-f"><span>Meet date</span><input className="ng-in" type="date" value={meet.date} onChange={e => validIso(e.target.value) && patch({ date: e.target.value })} /></label>
         <label className="ng-f"><span>First lift (time)</span><input className="ng-in" type="time" value={meet.first} onChange={e => e.target.value && patch({ first: e.target.value })} /></label>
       </div>

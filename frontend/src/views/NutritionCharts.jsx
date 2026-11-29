@@ -15,7 +15,8 @@ function smooth(pts) {
   return d
 }
 const xAt = (i, n) => PX + (n <= 1 ? 0 : i * (W - 2 * PX) / (n - 1))
-const labels = days => days.map((d, i) => <text key={d.day} x={xAt(i, days.length)} y={H - 6} className="ng-ax" textAnchor="middle">{days.length > 8 && i % 2 ? '' : d.wd}</text>)
+// The first and last labels sit on the chart edge, so they are anchored inward instead of centred (a centred "Mon" was cut off).
+const labels = days => days.map((d, i) => <text key={d.day} x={xAt(i, days.length)} y={H - 6} className="ng-ax" textAnchor={i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}>{days.length > 8 && i % 2 ? '' : d.wd}</text>)
 
 function LineArea({ days }) {
   const goalK = days.goal

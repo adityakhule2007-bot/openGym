@@ -76,7 +76,10 @@ async function precache() {
   await Promise.all(refs.filter(u => !code.includes(u)).map(u => c.add(u).catch(() => {})))
   // Best effort, like the icons: a chunk missing here is fetched when it is needed, as before, and
   // must not keep a working build from installing. Fetched by hand for the same redirect reason.
-  await Promise.all(lazyAssets().filter(u => !code.includes(u)).map(async u => {
+  // The built-in food library (nutrition/foods-*.json) is data, not code, so nothing above lists it. Without this it was cached only
+  // after the first search that needed it, and a phone that went offline before that had no library. Best effort, like the lazy chunks.
+  const FOODS = ['nutrition/foods-core.json', 'nutrition/foods-more.json']
+  await Promise.all([...lazyAssets(), ...FOODS].filter(u => !code.includes(u)).map(async u => {
     try {
       const r = await fetch(u, { cache: 'no-cache' })
       if (r.ok && !r.redirected) await c.put(u, r)

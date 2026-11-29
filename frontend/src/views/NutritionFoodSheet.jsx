@@ -4,6 +4,7 @@ import { MOBILE } from '../lib/mobile.js'
 import { importCodeFromImage } from '../lib/scan.js'
 import { scanProduct } from '../lib/nutrition/scanner.js'
 import { useNutrition, uid } from '../lib/nutrition/store.js'
+import { retryable } from '../lib/nutrition/retryable.js'
 import { searchOFF, barcodeOFF } from '../lib/nutrition/off.js'
 import { classifyBarcode, barcodeProblem } from '../lib/nutrition/barcode.js'
 import { ok, warn, tap } from '../lib/nutrition/haptics.js'
@@ -17,9 +18,10 @@ import CustomFoodForm from './NutritionCustomFood.jsx'
 const url = name => new URL('nutrition/' + name, document.baseURI).href
 const r0 = n => Math.round(n)
 const fmt = x => (x >= 10 ? String(Math.round(x)) : x >= 1 ? String(Math.round(x * 10) / 10) : String(Math.round(x * 100) / 100))
-let coreCache = null, moreCache = null
-const loadCore = () => coreCache || (coreCache = fetch(url('foods-core.json')).then(r => r.json()))
-const loadMore = () => moreCache || (moreCache = fetch(url('foods-more.json')).then(r => r.json()).then(d => d.rows.map(foodFromRow)))
+// The built-in food files ship inside the app, so they work offline. A failed load is not remembered (retryable), and an error page is not mistaken for data.
+const getJson = name => fetch(url(name)).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json() })
+const loadCore = retryable(() => getJson('foods-core.json'))
+const loadMore = retryable(() => getJson('foods-more.json').then(d => d.rows.map(foodFromRow)))
 
 function useOnline() {
   const [on, setOn] = useState(typeof navigator === 'undefined' || navigator.onLine !== false)
@@ -133,6 +135,7 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
   const [q, setQ] = useState('')
   const [core, setCore] = useState(null)
   const [more, setMore] = useState(null)
+  const [moreFail, setMoreFail] = useState(false)
   const [pick, setPick] = useState(null)
   const [scanned, setScanned] = useState(false)
   const [added, setAdded] = useState(null)
@@ -145,8 +148,12 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
   const token = useRef(0)
   const photoIn = useRef(null)
 
+  // The library is never really empty, so core === [] means the load failed. The big file is retried on the next keystroke or on Retry.
+  const libErr = (core && core.length === 0) || moreFail
+  const loadBig = () => loadMore().then(m => { setMore(m); setMoreFail(false) }).catch(() => setMoreFail(true))
+  const retryLib = () => { setMoreFail(false); loadCore().then(d => setCore(d.foods)).catch(() => setCore([])); if (q.length >= 2) loadBig() }
   useEffect(() => { loadCore().then(d => setCore(d.foods)).catch(() => setCore([])) }, [])
-  useEffect(() => { if (q.length >= 2 && !more) loadMore().then(setMore).catch(() => setMore([])) }, [q, more])
+  useEffect(() => { if (q.length >= 2 && !more) loadBig() }, [q, more]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { token.current++; setWeb({ s: 'idle', items: [], from: '', t: 0, stale: false }); setBc({ s: 'idle', msg: '', draft: null, code: '' }); setForce(false) }, [q])
   useEffect(() => { if (startScan && MOBILE) scan() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -248,10 +255,11 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
           {bc.draft && (bc.s === 'notfound' || bc.s === 'nonutrition' || bc.s === 'network') && bc.draft.ean && <button className="ng-btn" onClick={() => setForm(bc.draft)}>Add it as a custom food</button>}
         </div>}
         <div className="ng-list">
+          {libErr && <p className="ng-err">The built-in food library didn’t load, so some foods may be missing. <button className="ng-link" onClick={retryLib}>Retry</button></p>}
           {!q.trim() && favorites.length > 0 && <><div className="ng-sec">Favourites</div>{favorites.slice(0, 12).map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }} />)}</>}
           {!q.trim() && recentFoods.length > 0 && <><div className="ng-sec">Recent</div>{recentFoods.slice(0, 12).map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }} />)}</>}
-          {!q.trim() && !recentFoods.length && <p className="ng-muted">{core ? core.length : '…'} built-in foods and dishes (IFCT 2017), a ~40,000-item library, and Open Food Facts online. Search by name, scan a barcode, or read one from a photo.</p>}
-          {q.trim() && !looksLikeBarcode(q) && !results.length && core && <p className="ng-muted">Nothing found on this phone.</p>}
+          {!q.trim() && !recentFoods.length && !libErr && <p className="ng-muted">{core ? core.length : '…'} built-in foods and dishes (IFCT 2017), a ~40,000-item library, and Open Food Facts online. Search by name, scan a barcode, or read one from a photo.</p>}
+          {q.trim() && !looksLikeBarcode(q) && !results.length && core && !libErr && <p className="ng-muted">Nothing found on this phone.</p>}
           {results.map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }} />)}
           {q.trim().length >= 2 && !looksLikeBarcode(q) && web.s === 'idle' && online && <button className="ng-online" onClick={() => goOnline(false)}>🌐 Search Open Food Facts for “{q.trim()}”<small>Sends your search text to openfoodfacts.org. Results are saved on this phone for offline use.</small></button>}
           {q.trim().length >= 2 && !looksLikeBarcode(q) && web.s === 'idle' && !online && <button className="ng-online" onClick={() => goOnline(false)}>Show saved Open Food Facts results for “{q.trim()}”<small>You are offline, so only searches you made before can show.</small></button>}
