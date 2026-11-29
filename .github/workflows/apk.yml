@@ -1,0 +1,29 @@
+name: Build APK
+on:
+  push:
+    branches: [nutrition-latest]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: frontend
+      - run: npm run build:mobile
+        working-directory: frontend
+      - run: ./gradlew --no-daemon assembleSideloadDebug
+        working-directory: frontend/android
+      - name: Publish APK to apk-release branch
+        run: |
+          cp frontend/android/app/build/outputs/apk/sideload/debug/*.apk /tmp/open-gym.apk
+          git config user.name github-actions && git config user.email actions@github.com
+          git checkout --orphan apk-release && git rm -rf -q . && cp /tmp/open-gym.apk .
+          git add open-gym.apk && git commit -q -m "APK build" && git push -f origin apk-release
