@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
-import { effectiveRoutines } from '../lib/history.js'
 import { todayISO } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
 import { useNutrition, uid } from '../lib/nutrition/store.js'
-import { applyGlass, glassOn, applyTint, getTint, TINTS, amoledOn, applyAmoled } from '../lib/nutrition/glass.js'
-import { META, ORDER, GNAME, IDX, dayKey, hhmm, atOf, dayTotals, mealLabel, coachTips } from '../lib/nutrition/engine.js'
-import { daysUntil, meetPlan } from '../lib/nutrition/meet.js'
+import { setLook, useLook, TINTS } from '../lib/look.js'
+import { useDay } from '../lib/nutrition/day.js'
+import { META, ORDER, GNAME, IDX, dayKey, hhmm, atOf, dayTotals, mealLabel } from '../lib/nutrition/engine.js'
 import { copyEntries, missingMeals, makeTemplate, suggestTemplate, entriesFromTemplate } from '../lib/nutrition/templates.js'
 import { orphanShots, dropPhoto } from '../lib/nutrition/photos.js'
 import { cacheStats, clearCache } from '../lib/nutrition/cache.js'
@@ -17,6 +16,8 @@ import NutritionRings from './NutritionRings.jsx'
 import FoodSheet from './NutritionFoodSheet.jsx'
 import NutritionFuel from './NutritionFuel.jsx'
 import NutritionCharts from './NutritionCharts.jsx'
+import NutritionTips from './NutritionTips.jsx'
+import NeuroFuel from './NeuroFuel.jsx'
 import NutritionBackup from './NutritionBackup.jsx'
 import { MeetCard, MeetSheet, MeetSettings } from './NutritionMeet.jsx'
 import { SaveMealSheet, CopySheet } from './NutritionMeals.jsx'
@@ -31,46 +32,38 @@ const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]
 // Protein, carbs and fat as a share of a meal's calories (4, 4 and 9 kcal per gram).
 const split = t => { const k = [t[IDX.p] * 4, t[IDX.c] * 4, t[IDX.f] * 9], s = k[0] + k[1] + k[2]; return s > 0 ? k.map(x => x / s * 100) : [0, 0, 0] }
 
+const TABS = [['today', 'Diary'], ['trends', 'Trends'], ['neuro', 'NeuroFuel'], ['fuel', 'Fuel'], ['micros', 'Nutrients'], ['meet', 'Fuel Meet']]
+
+// One row of tabs that scrolls sideways on narrow phones; the open tab is kept in view so none is clipped.
+function TabRail({ tab, onPick }) {
+  const rail = useRef(null)
+  useEffect(() => { rail.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: motionOn() ? 'smooth' : 'auto' }) }, [tab])
+  return <div className="ng-seg ng-rail" ref={rail} role="tablist" aria-label="Nutrition sections">{TABS.map(([k, l]) =>
+    <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => onPick(k)}>{l}</button>)}</div>
+}
+
 export default function Nutrition() {
   const nav = useNavigate()
-  const S = useStore(s => s.S)
   const update = useStore(s => s.update)
-  const { entries, water, goals, templates, shots, meet, removeEntry, addEntries, touchTemplate, addWater, undoWater, setGoals, saveTemplate, addShot, removeShot, setShots } = useNutrition()
+  const entries = useNutrition(s => s.entries)
+  const goals = useNutrition(s => s.goals)
+  const templates = useNutrition(s => s.templates)
+  const shots = useNutrition(s => s.shots)
+  const sleepLog = useNutrition(s => s.sleep)
+  const water = useNutrition(s => s.water)
+  const { removeEntry, addEntries, touchTemplate, addWater, undoWater, setGoals, saveTemplate, addShot, removeShot, setShots } = useNutrition.getState()
   const [tab, setTab] = useState('today')
   const [day, setDay] = useState(todayISO())
   const [sheet, setSheet] = useState(null)          // null | { tab }
-  const [glass, setGlass] = useState(glassOn())
-  const [tint, setTint] = useState(getTint())
-  const [amoled, setAmoled] = useState(amoledOn())
+  const look = useLook()
   const [haptics, setHap] = useState(hapticsOn())
   const [motion, setMotion] = useState(motionOn())
-  const [allTips, setAllTips] = useState(false)
   const [copy, setCopy] = useState(null)             // { items }
   const [save, setSave] = useState(null)             // { items, title, name, tag }
   const [light, setLight] = useState(null)           // a photo record
   const [meetOpen, setMeetOpen] = useState(false)
   const [cstats, setCstats] = useState(null)
-  const isToday = day === todayISO()
-
-  const dayEntries = useMemo(() => entries.filter(e => dayKey(e.at) === day).sort((a, b) => a.at - b.at), [entries, day])
-  const dayWater = useMemo(() => water.filter(w => dayKey(w.at) === day).reduce((a, w) => a + w.ml, 0), [water, day])
-  const tot = useMemo(() => dayTotals(dayEntries), [dayEntries])
-  const unit = S.unit === 'lb' ? 'lb' : 'kg'
-  const bw = S.bodyweight?.length ? Number(S.bodyweight[S.bodyweight.length - 1].w) : 0
-  const bodyKg = bw > 0 ? (unit === 'lb' ? bw * 0.4536 : bw) : 75
-  const hasPlan = effectiveRoutines(S, day).some(r => r.ex.length)
-  const plannedToday = isToday && !S.workouts.some(w => w.d === day) && hasPlan
-  const trainingDay = S.workouts.some(w => w.d === day) || hasPlan
-
-  // Meet-week mode: the plan for the viewed day, and the targets the rings use when the person has it switched on.
-  const daysTo = meet ? daysUntil(meet.date, day) : null
-  const plan = useMemo(() => (meet && daysTo >= -1 && daysTo <= 14 ? meetPlan({ days: daysTo, bodyKg, goals, level: meet.level, firstLift: meet.first }) : null), [meet, daysTo, bodyKg, goals])
-  const using = !!(plan && meet.use && plan.days >= 0 && plan.targets.changed)
-  const eg = useMemo(() => (using ? { ...goals, kcal: plan.targets.kcal, p: plan.targets.p, c: plan.targets.c, f: plan.targets.f } : goals), [using, plan, goals])
-
-  const tips = useMemo(() => isToday ? coachTips({ entries: dayEntries, waterMl: dayWater, goals: eg, workouts: S.workouts, unit, bodyKg, plannedToday }) : [],
-    [isToday, dayEntries, dayWater, eg, S.workouts, unit, bodyKg, plannedToday])
-  const shownTips = allTips ? tips : tips.slice(0, 2)
+  const { S, isToday, dayEntries, dayWater, tot, bodyKg, plannedToday, trainingDay, plan, using, eg, tips } = useDay(day)
 
   // Quick log: yesterday's meals that are not logged yet today, and a saved meal for this kind of day.
   const yesterday = addDays(day, -1)
@@ -82,7 +75,6 @@ export default function Nutrition() {
   const dayShots = shots.filter(s => dayKey(s.at) === day)
   const fresh = useNewIds(dayEntries.map(e => e.id))
   const dayRange = () => { const [y, m, d] = day.split('-').map(Number); return { from: new Date(y, m - 1, d).getTime(), to: new Date(y, m - 1, d + 1).getTime() } }
-  const toggleGlass = () => { const on = !glass; setGlass(on); applyGlass(on); tap() }
   const label = isToday ? 'Today' : new Date(atOf(day, '12:00')).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
   const waterAt = () => (isToday ? Date.now() : atOf(day, '12:00'))
 
@@ -117,8 +109,7 @@ export default function Nutrition() {
       </div>
     </div>
 
-    <div className="ng-seg">{[['today', 'Diary'], ['fuel', 'Fuel'], ['trends', 'Trends'], ['micros', 'Nutrients']].map(([k, l]) =>
-      <button key={k} className={tab === k ? 'on' : ''} onClick={() => { tap(); setTab(k) }}>{l}</button>)}</div>
+    <TabRail tab={tab} onPick={k => { tap(); setTab(k) }} />
 
     {tab === 'today' && <>
       <div className="ng-daynav">
@@ -135,10 +126,7 @@ export default function Nutrition() {
 
       {plan && <MeetCard plan={plan} using={using} onOpen={() => setMeetOpen(true)} />}
 
-      {tips.length > 0 && <div className="ng-tips">
-        {shownTips.map(t => <div key={t.id} className={'ng-tip ' + t.level}><i /><div><b>{t.title}</b><p>{t.text}</p></div></div>)}
-        {tips.length > 2 && <button className="ng-link" onClick={() => setAllTips(!allTips)}>{allTips ? 'Show fewer tips' : `${tips.length - 2} more tips`}</button>}
-      </div>}
+      <NutritionTips tips={tips} />
 
       {suggested && <div className="card ng-suggest">
         <div><small>{trainingDay ? 'Training day' : 'Rest day'} meal</small><b>{suggested.name}</b></div>
@@ -183,8 +171,10 @@ export default function Nutrition() {
       <button className="ng-fab" onClick={() => { tap(); setSheet({ tab: 'search' }) }} aria-label="Add food"><Icon name="plus" /></button>
     </>}
 
+    {tab === 'neuro' && <NeuroFuel S={S} entries={entries} goals={eg} bodyKg={bodyKg} plannedToday={plannedToday} />}
     {tab === 'fuel' && <NutritionFuel S={S} bodyKg={bodyKg} carbsToday={tot[IDX.c]} carbGoal={eg.c} onAdd={() => setSheet({ tab: 'search' })} />}
-    {tab === 'trends' && <NutritionCharts entries={entries} water={water} endDay={todayISO()} goals={goals} />}
+    {tab === 'trends' && <NutritionCharts entries={entries} water={water} sleep={sleepLog} endDay={todayISO()} goals={goals} />}
+    {tab === 'meet' && <>{plan ? <MeetCard plan={plan} using={using} onOpen={() => setMeetOpen(true)} /> : <div className="card ng-empty">No meet date set.<small>Set one below and the plan for the final days appears here.</small></div>}<MeetSettings /></>}
 
     {tab === 'micros' && <>{Object.keys(ORDER).map(g => <div className="card" key={g}>
       <div className="ng-sec first">{GNAME[g]}</div>
@@ -208,12 +198,13 @@ export default function Nutrition() {
         <div className="ng-sec first">Appearance</div>
         <div className="ng-seg" role="radiogroup" aria-label="Theme">{THEMES.map(([k, l]) =>
           <button key={k} role="radio" aria-checked={(S.theme || 'dark') === k} className={(S.theme || 'dark') === k ? 'on' : ''} onClick={() => { tap(); update(s => { s.theme = k }) }}>{l}</button>)}</div>
-        <label className="ng-toggle"><input type="checkbox" checked={amoled} onChange={e => { setAmoled(e.target.checked); applyAmoled(e.target.checked); tap() }} /> AMOLED black (dark theme)</label>
-        <label className="ng-toggle"><input type="checkbox" checked={glass} onChange={toggleGlass} /> Liquid glass theme for the whole app</label>
-        <div className="ng-tints" role="radiogroup" aria-label="Glass tint">{TINTS.map(t => <button key={t.id} role="radio" aria-checked={tint === t.id} className={tint === t.id ? 'on' : ''}
-          onClick={() => { setTint(t.id); applyTint(t.id); tap() }} aria-label={t.label}>
+        <label className="ng-toggle"><input type="checkbox" checked={look.amoled} onChange={e => { setLook({ amoled: e.target.checked }); tap() }} /> AMOLED black (dark theme)</label>
+        <label className="ng-toggle"><input type="checkbox" checked={look.glass} onChange={e => { setLook({ glass: e.target.checked }); tap() }} /> Liquid glass theme for the whole app</label>
+        <label className="ng-toggle"><input type="checkbox" checked={look.wave} disabled={!look.glass} onChange={e => { setLook({ wave: e.target.checked }); tap() }} /> Live wave background</label>
+        <div className="ng-tints" role="radiogroup" aria-label="Glass tint">{TINTS.map(t => <button key={t.id} role="radio" aria-checked={look.tint === t.id} className={look.tint === t.id ? 'on' : ''}
+          onClick={() => { setLook({ tint: t.id }); tap() }} aria-label={t.label}>
           <span style={{ background: `conic-gradient(from 200deg, ${t.sw[0]}, ${t.sw[1]}, ${t.sw[2]}, ${t.sw[0]})` }} /><small>{t.label}</small></button>)}</div>
-        <p className="ng-muted">AMOLED black switches the background and cards to true black in the dark theme, so the screen pixels turn off. Glass tint sets the light behind the glass. Button and highlight colour follow the accent chosen in openGym Settings.</p>
+        <p className="ng-muted">AMOLED black switches the background and cards to true black in the dark theme, so the screen pixels turn off. Glass tint sets the light behind the glass, and the live wave follows it. Button and highlight colour follow the accent chosen in openGym Settings.</p>
         <label className="ng-toggle"><input type="checkbox" checked={haptics} onChange={e => { setHap(e.target.checked); setHaptics(e.target.checked); if (e.target.checked) tap() }} /> Haptic taps</label>
         <label className="ng-toggle"><input type="checkbox" checked={motion} onChange={e => { setMotion(e.target.checked); applyMotion(e.target.checked) }} /> Small animations</label>
         <p className="ng-muted">Haptics follow openGym Settings → Vibrate as well. Animations also stop when the phone’s “Remove animations” is on.</p>

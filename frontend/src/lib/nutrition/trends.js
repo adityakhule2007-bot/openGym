@@ -11,3 +11,9 @@ export function dailySeries(entries, water, endDay, n = 7) {
   return days
 }
 export const averageOf = (days, key) => { const l = days.filter(x => x.logged); return l.length ? l.reduce((a, x) => a + x[key], 0) / l.length : 0 }
+// Average hours slept over the nights that fall inside `days` (a dailySeries result); null when none were logged.
+export function sleepAverage(sleep, days) {
+  const inRange = new Set(days.map(x => x.day))
+  const nights = sleep.filter(x => inRange.has(x.day))
+  return nights.length ? nights.reduce((a, x) => a + x.hours, 0) / nights.length : null
+}

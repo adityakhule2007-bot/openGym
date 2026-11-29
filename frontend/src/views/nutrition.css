@@ -246,3 +246,24 @@ html[data-ng-motion="0"] .ng *, html[data-ng-motion="0"] .ng-sheet, html[data-ng
 .ng-warnbox p, .ng-notebox p { margin:0; color:var(--label-2); font-size:13.5px; line-height:1.4 }
 .ng-warnbox .ng-link, .ng-notebox .ng-link { padding:2px 0 }
 .ng-notebox .ng-btn { padding:11px }
+
+/* Section rail: one row, scrolls sideways so no tab is clipped */
+.ng-rail { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch }
+.ng-rail::-webkit-scrollbar { display: none }
+.ng-rail button { flex: 0 0 auto; padding: 8px 14px; white-space: nowrap; scroll-snap-align: center }
+
+/* Tips stack: cards share one grid cell; --d is the depth (0 = top). Depth 3+ is invisible. */
+.ng-stack { display: grid; padding-bottom: calc(var(--n, 1) * 12px) }
+.ng-stack .ng-tip { grid-area: 1 / 1; align-self: start; position: relative; z-index: calc(10 - var(--d)); transform-origin: 50% 100%;
+  transform: translateY(calc(var(--d) * 12px)) scale(calc(1 - var(--d) * .05)); opacity: calc(1 - var(--d) * .3);
+  transition: transform .32s cubic-bezier(.23, 1, .32, 1), opacity .32s cubic-bezier(.23, 1, .32, 1) }
+.ng-stack .ng-tip[style*="--d: 0"] { cursor: pointer }
+.ng-stack .ng-tip[style*="--d: 0"]:active { transform: scale(.98) }
+.ng-stack .ng-tip[style*="--d: 3"] { opacity: 0; pointer-events: none; -webkit-backdrop-filter: none; backdrop-filter: none }
+.ng-stack .ng-tip:not([style*="--d: 0"]) > div { opacity: .0; transition: opacity .2s }
+.ng-stackbar { display: flex; justify-content: space-between }
+@media (prefers-reduced-motion: reduce) { .ng-stack .ng-tip { transition: none } }
+html[data-ng-motion="0"] .ng-stack .ng-tip { transition: none }
+
+/* Stats: four cards, two by two */
+.ng-stats { grid-template-columns: repeat(2, 1fr) }

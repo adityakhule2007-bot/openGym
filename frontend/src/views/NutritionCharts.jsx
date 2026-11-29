@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { dailySeries, averageOf } from '../lib/nutrition/trends.js'
+import { dailySeries, averageOf, sleepAverage } from '../lib/nutrition/trends.js'
 
 const W = 340, H = 150, PX = 8, PT = 10, PB = 22
 const r0 = n => Math.round(n)
@@ -53,11 +53,12 @@ function Bars({ days, series, goalLine, unit }) {
 const MACRO = [{ key: 'p', a: '#64d2ff', b: '#0a84ff', label: 'Protein' }, { key: 'c', a: '#ffd479', b: '#ff9f0a', label: 'Carbs' }, { key: 'f', a: '#e8b4ff', b: '#bf5af2', label: 'Fat' }]
 const WATER = [{ key: 'w', a: '#8be9ff', b: '#30b0ff' }]
 
-export default function NutritionCharts({ entries, water, endDay, goals }) {
+export default function NutritionCharts({ entries, water, sleep = [], endDay, goals }) {
   const [n, setN] = useState(7)
   const days = useMemo(() => dailySeries(entries, water, endDay, n), [entries, water, endDay, n])
   const kd = useMemo(() => Object.assign(days.map(d => ({ ...d })), { goal: goals.kcal }), [days, goals.kcal])
   const wd = useMemo(() => days.map(d => ({ ...d, w: d.water / 1000 })), [days])
+  const sleepAvg = useMemo(() => sleepAverage(sleep, days), [sleep, days])
   const logged = days.filter(d => d.logged).length
   return <>
     <div className="ng-seg ng-range">{[7, 14].map(v => <button key={v} className={n === v ? 'on' : ''} onClick={() => setN(v)}>{v} days</button>)}</div>
@@ -65,6 +66,7 @@ export default function NutritionCharts({ entries, water, endDay, goals }) {
       <div className="card"><small>Avg calories</small><b>{r0(averageOf(days, 'k')).toLocaleString()}</b></div>
       <div className="card"><small>Avg protein</small><b>{r0(averageOf(days, 'p'))} g</b></div>
       <div className="card"><small>Days logged</small><b>{logged}/{n}</b></div>
+      <div className="card"><small>Avg sleep</small><b>{sleepAvg === null ? '–' : sleepAvg.toFixed(1) + ' h'}</b></div>
     </div>
     <div className="card"><div className="ng-cardhd"><b>Calories</b><small>per day</small></div><LineArea days={kd} /></div>
     <div className="card"><div className="ng-cardhd"><b>Macro intake</b><small>grams per day</small></div>

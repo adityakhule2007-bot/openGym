@@ -7,16 +7,29 @@ import { cleanMeet } from './meet.js'
 import { MAX_TEMPLATES } from './templates.js'
 
 const KEY = 'opengym:nutrition:v1'
-const EMPTY = { entries: [], water: [], recentFoods: [], customFoods: [], goals: DEFAULT_GOALS, templates: [], shots: [], meet: null }
+const EMPTY = { entries: [], water: [], recentFoods: [], customFoods: [], goals: DEFAULT_GOALS, templates: [], shots: [], meet: null, caffeine: [], neuroFuel: {}, sleep: [] }
 const arr = a => (Array.isArray(a) ? a : [])
 const load = () => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY))
-    if (s && Array.isArray(s.entries)) return { ...EMPTY, ...s, recentFoods: arr(s.recentFoods), customFoods: arr(s.customFoods), templates: arr(s.templates), shots: arr(s.shots), meet: cleanMeet(s.meet), goals: { ...DEFAULT_GOALS, ...s.goals } }
+    if (s && Array.isArray(s.entries)) return { ...EMPTY, ...s, recentFoods: arr(s.recentFoods), customFoods: arr(s.customFoods), templates: arr(s.templates), shots: arr(s.shots), caffeine: arr(s.caffeine), sleep: arr(s.sleep), neuroFuel: s.neuroFuel && typeof s.neuroFuel === 'object' ? s.neuroFuel : {}, meet: cleanMeet(s.meet), goals: { ...DEFAULT_GOALS, ...s.goals } }
   } catch { /* start empty */ }
   return { ...EMPTY }
 }
-const save = s => { try { localStorage.setItem(KEY, JSON.stringify({ entries: s.entries, water: s.water, recentFoods: s.recentFoods, customFoods: s.customFoods, goals: s.goals, templates: s.templates, shots: s.shots, meet: s.meet })) } catch { /* quota: keep in memory */ } }
+// Writes are batched: tapping +250 water or typing in NeuroFuel must not stringify the whole diary each time.
+// The latest state is written 300 ms after the last change, and at once when the app is hidden or closed.
+let timer = 0
+const write = () => {
+  timer = 0
+  const s = useNutrition.getState()
+  try { localStorage.setItem(KEY, JSON.stringify({ entries: s.entries, water: s.water, recentFoods: s.recentFoods, customFoods: s.customFoods, goals: s.goals, templates: s.templates, shots: s.shots, meet: s.meet, caffeine: s.caffeine, neuroFuel: s.neuroFuel, sleep: s.sleep })) } catch { /* quota: keep in memory */ }
+}
+const save = () => { if (!timer) timer = setTimeout(write, 300) }
+if (typeof window !== 'undefined') {
+  const flush = () => { if (timer) { clearTimeout(timer); write() } }
+  window.addEventListener('pagehide', flush)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush() })
+}
 export const uid = () => Math.random().toString(36).slice(2, 10)
 const strip = f => { const { hay, ...rest } = f; return rest }
 
@@ -51,6 +64,12 @@ export const useNutrition = create((set, get) => ({
   // Meet-week mode: { date: 'YYYY-MM-DD', first: 'HH:MM', level, use } or null.
   setMeet: m => { set({ meet: cleanMeet(m) }); save(get()) },
 
+  // NeuroFuel: caffeine doses, its settings, and the sleep log (one night per day, newest wins).
+  addCaffeine: ({ mg, source }) => { set({ caffeine: [...get().caffeine, { id: uid(), at: Date.now(), mg, source }].slice(-500) }); save(get()) },
+  removeCaffeine: id => { set({ caffeine: get().caffeine.filter(x => x.id !== id) }); save(get()) },
+  setNeuroFuel: patch => { set({ neuroFuel: { ...get().neuroFuel, ...patch } }); save(get()) },
+  logSleep: n => { set({ sleep: [...get().sleep.filter(x => x.day !== n.day), n].sort((a, b) => (a.day < b.day ? -1 : 1)).slice(-400) }); save(get()) },
+
   // Meal photo records.
   setShots: shots => { set({ shots }); save(get()) },
   addShot: s => { set({ shots: [...get().shots, s] }); save(get()) },
@@ -59,7 +78,8 @@ export const useNutrition = create((set, get) => ({
   // Diet backup import: data comes from backup.js (already validated). Fields a backup does not carry stay as they are.
   setData: d => {
     set({ entries: d.entries, water: d.water, customFoods: d.customFoods, recentFoods: d.recentFoods, goals: d.goals,
-      templates: d.templates ?? get().templates, meet: d.meet === undefined ? get().meet : d.meet })
+      templates: d.templates ?? get().templates, meet: d.meet === undefined ? get().meet : d.meet,
+      caffeine: d.caffeine ?? get().caffeine, sleep: d.sleep ?? get().sleep, neuroFuel: d.neuroFuel ?? get().neuroFuel })
     save(get())
   },
 }))

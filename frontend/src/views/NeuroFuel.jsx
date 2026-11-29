@@ -11,6 +11,7 @@ export default function NeuroFuel({ S, entries, goals, bodyKg, plannedToday }) {
   const setConfig = useNutrition(s=>s.setNeuroFuel)
   const addCaffeine = useNutrition(s=>s.addCaffeine)
   const removeCaffeine = useNutrition(s=>s.removeCaffeine)
+  const logSleep = useNutrition(s=>s.logSleep)
   const [dose,setDose] = useState('80')
   const [source,setSource] = useState('Coffee')
   const [sleep,setSleep] = useState(config.sleepHours || '')
@@ -21,7 +22,11 @@ export default function NeuroFuel({ S, entries, goals, bodyKg, plannedToday }) {
   const nextSession = new Date(analysis.sessionAt)
   const caffeineAtBed = caffeineRemainingMg(caffeine, (()=>{const [h,m]=String(config.bedtime||'23:00').split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);return d.getTime()})(), config.caffeineHalfLife)
   const addDose = () => { const mg=Number(dose); if (mg>0 && mg<=1000) { addCaffeine({mg,source}); setDose('80') } }
-  const saveSleep = () => setConfig({sleepHours:sleep===''?'':String(Math.max(0,Math.min(24,Number(sleep)))),sleepQuality:quality,sleepLoggedAt:Date.now()})
+  const saveSleep = () => {
+    const hours = sleep===''?'':Math.max(0,Math.min(24,Number(sleep)))
+    setConfig({sleepHours:hours===''?'':String(hours),sleepQuality:quality,sleepLoggedAt:Date.now()})
+    if (hours!=='' && Number.isFinite(hours)) logSleep({day:dayKey(Date.now()),hours,quality})
+  }
   return <div className="nf-wrap">
     <section className="nf-hero card">
       <div className="nf-topline"><span className="nf-mark">NF</span><span className="nf-kicker">OFFLINE TRAINING COPILOT</span><span className="nf-local">● On device</span></div>
@@ -40,8 +45,8 @@ export default function NeuroFuel({ S, entries, goals, bodyKg, plannedToday }) {
     <section className="card nf-trends">
       <div className="nf-heading"><div><small>FOOD + TRAINING PATTERNS</small><h3>Training-day vs rest-day intake</h3></div><span className="nf-pill">Last 7 days</span></div>
       <div className="nf-compare">
-        <div><b>Training days</b><span>{analysis.trainingDayAvg.kcal===null?'Not enough logs':`${num(analysis.trainingDayAvg.kcal)} kcal`}</span><small>{analysis.trainingDayAvg.protein===null?'—':`${num(analysis.trainingDayAvg.protein)} g protein · ${num(analysis.trainingDayAvg.carbs)} g carbs`}</small></div>
-        <div><b>Rest / unlogged days</b><span>{analysis.restDayAvg.kcal===null?'Not enough logs':`${num(analysis.restDayAvg.kcal)} kcal`}</span><small>{analysis.restDayAvg.protein===null?'—':`${num(analysis.restDayAvg.protein)} g protein · ${num(analysis.restDayAvg.carbs)} g carbs`}</small></div>
+        <div><b>Training days</b><span>{analysis.trainingDayAvg.kcal===null?'Not enough logs':`${num(analysis.trainingDayAvg.kcal)} kcal`}</span><small>{analysis.trainingDayAvg.protein===null?'–':`${num(analysis.trainingDayAvg.protein)} g protein · ${num(analysis.trainingDayAvg.carbs)} g carbs`}</small></div>
+        <div><b>Rest / unlogged days</b><span>{analysis.restDayAvg.kcal===null?'Not enough logs':`${num(analysis.restDayAvg.kcal)} kcal`}</span><small>{analysis.restDayAvg.protein===null?'–':`${num(analysis.restDayAvg.protein)} g protein · ${num(analysis.restDayAvg.carbs)} g carbs`}</small></div>
       </div>
       <p className="nf-note">Only days with food entries are included. A day without a saved workout is treated as a rest/unlogged-training day, so confirm your schedule and log meals consistently before drawing conclusions.</p>
     </section>
