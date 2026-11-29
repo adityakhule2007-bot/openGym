@@ -4,6 +4,7 @@
 > |---|---|
 > | Android app | [Download the latest APK](https://github.com/adityakhule2007-bot/openGym/releases/tag/apk-latest) (debug build, sideload) |
 > | Web version | [open-gym-liquid-glass.vercel.app](https://open-gym-liquid-glass.vercel.app) |
+> | Web app source | [`nutrition-web/`](nutrition-web) (Next.js, the Vercel app; deploy with Root Directory `nutrition-web`) |
 > | Code | `main` branch of this repo (nutrition: `frontend/src/views/Nutrition*.jsx`, `frontend/src/lib/nutrition/`) |
 > | Build logs | [Actions, Build APK](https://github.com/adityakhule2007-bot/openGym/actions/workflows/apk.yml) |
 

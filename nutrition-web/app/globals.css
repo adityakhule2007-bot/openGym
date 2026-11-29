@@ -1,0 +1,327 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-lg: 1rem;
+  --radius-xl: 1.375rem;
+}
+
+:root {
+  --og-bg: #050505;
+  --og-bg-el: #15130f;
+  --og-surface: rgba(20, 18, 15, 0.64);
+  --og-surface-2: rgba(36, 32, 26, 0.84);
+  --og-surface-3: rgba(226, 185, 99, 0.1);
+  --og-label: #f6f1e7;
+  --og-label-2: #bdb3a1;
+  --og-label-3: #8a8173;
+  --og-sep: rgba(255, 238, 205, 0.12);
+  --og-track: rgba(255, 238, 205, 0.1);
+  --og-acc: #e2b963;
+  --og-acc-2: #f6e3b0;
+  --og-acc-soft: rgba(226, 185, 99, 0.16);
+  --og-acc-line: rgba(226, 185, 99, 0.45);
+  --og-on-acc: #120d03;
+  --og-p1: #62d6b0;
+  --og-p2: #c4f5e4;
+  --og-c1: #f0a35e;
+  --og-c2: #fbd9b6;
+  --og-f1: #ec7aa3;
+  --og-f2: #f9c6d9;
+  --og-teal: #62d6b0;
+  --og-red: #ff6b6b;
+  --og-orange: #f0a35e;
+  --og-yellow: #f6e3b0;
+  --og-glass: rgba(12, 11, 9, 0.58);
+  --og-glass-thick: rgba(10, 9, 8, 0.95);
+  --og-glass-rim: rgba(255, 240, 210, 0.26);
+  --og-rim-1: rgba(255, 236, 190, 0.7);
+  --og-rim-2: rgba(255, 255, 255, 0.06);
+  --og-rim-3: rgba(226, 185, 99, 0.42);
+  --og-glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  --og-glass-sheen: 0.16;
+  --background: var(--og-bg);
+  --foreground: var(--og-label);
+  --card: var(--og-surface);
+  --card-foreground: var(--og-label);
+  --primary: var(--og-acc);
+  --primary-foreground: var(--og-on-acc);
+  --secondary: var(--og-surface-2);
+  --secondary-foreground: var(--og-label);
+  --muted: var(--og-surface-3);
+  --muted-foreground: var(--og-label-2);
+  --border: var(--og-sep);
+  --input: var(--og-sep);
+  --ring: var(--og-acc);
+}
+
+/* Light mode */
+[data-og-mode='light'] {
+  --og-bg: #f3eee4;
+  --og-bg-el: #fbf8f1;
+  --og-surface: rgba(255, 255, 255, 0.72);
+  --og-surface-2: rgba(255, 255, 255, 0.92);
+  --og-label: #1a160e;
+  --og-label-2: #55493a;
+  --og-label-3: #7a6d5a;
+  --og-sep: rgba(40, 30, 10, 0.12);
+  --og-track: rgba(40, 30, 10, 0.08);
+  --og-glass: rgba(255, 255, 255, 0.62);
+  --og-glass-thick: rgba(251, 248, 241, 0.96);
+  --og-glass-rim: rgba(255, 255, 255, 0.9);
+  --og-rim-1: rgba(255, 255, 255, 0.95);
+  --og-rim-2: rgba(255, 255, 255, 0.2);
+  --og-glass-shadow: 0 10px 28px rgba(60, 40, 10, 0.12);
+  --og-glass-sheen: 0.45;
+  --og-p1: #12805f;
+  --og-c1: #b8641a;
+  --og-f1: #c43a72;
+  --og-teal: #12805f;
+  --og-red: #dc2626;
+}
+
+/* True-black AMOLED */
+[data-og-amoled='1']:not([data-og-mode='light']) {
+  --og-bg: #000000;
+  --og-bg-el: #100e0b;
+  --og-surface: rgba(14, 12, 10, 0.68);
+  --og-glass: rgba(6, 6, 5, 0.6);
+}
+
+@layer base {
+  * {
+    border-color: var(--og-sep);
+  }
+  body {
+    background-color: var(--og-bg);
+    color: var(--og-label);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    overflow-x: hidden;
+  }
+}
+
+/* Liquid Glass. Rim values are tuned by eye, not an Apple spec. */
+.og-card,
+.og-chrome,
+.og-sheet-surface {
+  background: var(--og-surface);
+  border: 0.5px solid var(--og-sep);
+  border-radius: 22px;
+}
+
+.og-card {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+}
+
+[data-og-glass='1'] .og-card,
+[data-og-glass='1'] .og-chrome,
+[data-og-glass='1'] .og-sheet-surface {
+  position: relative;
+  isolation: isolate;
+  background: var(--og-glass);
+  border: 0;
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+  box-shadow: inset 0 0.5px 0 var(--og-glass-rim), var(--og-glass-shadow);
+}
+
+[data-og-glass='1'] .og-card::before,
+[data-og-glass='1'] .og-chrome::before,
+[data-og-glass='1'] .og-sheet-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--og-rim-1) 0%, var(--og-rim-2) 45%, var(--og-rim-3) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+[data-og-glass='1'] .og-card::after,
+[data-og-glass='1'] .og-chrome::after,
+[data-og-glass='1'] .og-sheet-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, var(--og-glass-sheen)) 0%,
+    rgba(255, 255, 255, calc(var(--og-glass-sheen) * 0.2)) 34%,
+    transparent 62%
+  );
+}
+
+[data-og-glass='1'] .is-refracting {
+  background-color: color-mix(in srgb, var(--og-glass) 70%, transparent);
+}
+
+[data-og-glass='1'] .og-fab {
+  background: var(--og-acc);
+  color: var(--og-on-acc);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-og-glass='1'] .og-card,
+  [data-og-glass='1'] .og-chrome,
+  [data-og-glass='1'] .og-sheet-surface {
+    background: var(--og-glass-thick);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-og-glass='1'] .og-card,
+  [data-og-glass='1'] .og-chrome,
+  [data-og-glass='1'] .og-sheet-surface {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--og-glass-thick);
+  }
+}
+
+input,
+textarea,
+select {
+  accent-color: var(--og-acc);
+}
+
+/* Static accent glow. This is what the glass refracts, so it stays free of animation. */
+.og-ambient {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(540px 440px at 12% -4%, color-mix(in srgb, var(--og-acc) 26%, transparent), transparent 70%),
+    radial-gradient(480px 420px at 100% 100%, color-mix(in srgb, var(--og-acc-2) 14%, transparent), transparent 70%),
+    radial-gradient(360px 300px at 92% 8%, color-mix(in srgb, var(--og-f1) 10%, transparent), transparent 70%),
+    var(--og-bg);
+}
+
+[data-og-glass='0'] .og-ambient {
+  background: var(--og-bg);
+}
+
+/* Animated wave layers drifting over the glow */
+.og-waves {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.og-wave {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  animation: ogWaveBob var(--bob-s, 14s) ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.og-wave-track {
+  width: 200%;
+  height: 100%;
+  animation: ogWaveDrift var(--dur, 40s) linear infinite;
+  will-change: transform;
+}
+
+.og-wave-track svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes ogWaveDrift {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes ogWaveBob {
+  from {
+    transform: translate3d(0, calc(var(--bob, 12px) * -1), 0);
+  }
+  to {
+    transform: translate3d(0, var(--bob, 12px), 0);
+  }
+}
+
+[data-og-waves='0'] .og-waves {
+  display: none;
+}
+
+[data-og-mode='light'] .og-waves {
+  opacity: 0.7;
+}
+
+/* Motion switch */
+[data-og-motion='0'] *,
+[data-og-motion='0'] *::before,
+[data-og-motion='0'] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+[data-og-motion='0'] .og-wave,
+[data-og-motion='0'] .og-wave-track {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .og-wave,
+  .og-wave-track {
+    animation: none !important;
+  }
+}
+
+/* Hide horizontal scrollbar on tab strip */
+.og-no-scrollbar {
+  scrollbar-width: none;
+}
+.og-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes ogPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.og-fresh {
+  animation: ogPopIn 320ms cubic-bezier(0.23, 1, 0.32, 1);
+  background: var(--og-acc-soft);
+  border-radius: 12px;
+}
