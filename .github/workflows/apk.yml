@@ -27,13 +27,14 @@ jobs:
           path: frontend/android/app/build/outputs/apk/sideload/debug/*.apk
       # One stable download link: Releases > "apk-latest" always holds the newest build of main.
       - name: Publish APK to the apk-latest release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/v0/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp frontend/android/app/build/outputs/apk/sideload/debug/*.apk openGym-nutrition.apk
-          gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest openGym-nutrition.apk \
+          TAG=apk-latest; [ "$GITHUB_REF_NAME" = main ] || TAG=apk-preview
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" openGym-nutrition.apk \
             --target "$GITHUB_SHA" \
             --title "Latest APK (debug build)" \
             --notes "Debug build of main at ${GITHUB_SHA::9}. Sideload only: allow installs from unknown sources, then open the file."

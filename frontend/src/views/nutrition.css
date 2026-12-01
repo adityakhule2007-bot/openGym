@@ -270,3 +270,8 @@ html[data-ng-motion="0"] .ng-stack .ng-tip { transition: none }
 
 /* Stats: four cards, two by two */
 .ng-stats { grid-template-columns: repeat(2, 1fr) }
+
+/* Header: let the title block shrink and the actions wrap instead of colliding at 360px / large type */
+.ng .hdr { flex-wrap: wrap; align-items: flex-start; row-gap: 8px }
+.ng .hdr > div:first-child { flex: 1 1 12rem; min-width: 0 }
+.ng .hdr .sub { overflow-wrap: anywhere }
