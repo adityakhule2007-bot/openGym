@@ -21,12 +21,21 @@ export default function NeuroFuel({ S, entries, goals, bodyKg, plannedToday }) {
   const todaysCaffeine = caffeine.filter(x=>dayKey(x.at)===dayKey(Date.now())).sort((a,b)=>b.at-a.at)
   const nextSession = new Date(analysis.sessionAt)
   const caffeineAtBed = caffeineRemainingMg(caffeine, (()=>{const [h,m]=String(config.bedtime||'23:00').split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);return d.getTime()})(), config.caffeineHalfLife)
-  const addDose = () => { const mg=Number(dose); if (mg>0 && mg<=1000) { addCaffeine({mg,source}); setDose('80') } }
-  const saveSleep = () => {
-    const hours = sleep===''?'':Math.max(0,Math.min(24,Number(sleep)))
-    setConfig({sleepHours:hours===''?'':String(hours),sleepQuality:quality,sleepLoggedAt:Date.now()})
-    if (hours!=='' && Number.isFinite(hours)) logSleep({day:dayKey(Date.now()),hours,quality})
+  const [status,setStatus] = useState({})
+  const flash = (key,text,ok) => { setStatus(s=>({...s,[key]:{text,ok}})); setTimeout(()=>setStatus(s=>s[key]?.text===text?{...s,[key]:null}:s), ok?1500:3500) }
+  const parseNum = v => Number(String(v).trim().replace(',','.'))
+  const addDose = () => {
+    const mg=parseNum(dose)
+    if (!String(dose).trim() || !Number.isFinite(mg) || mg<=0 || mg>1000) return flash('dose','Enter a dose between 1 and 1000 mg',false)
+    addCaffeine({mg,source}); setDose('80'); flash('dose','Logged',true)
   }
+  const saveSleep = () => {
+    const hours=parseNum(sleep)
+    if (!String(sleep).trim() || !Number.isFinite(hours) || hours<0 || hours>24) return flash('sleep','Enter hours between 0 and 24',false)
+    setConfig({sleepHours:String(hours),sleepQuality:quality,sleepLoggedAt:Date.now()})
+    logSleep({day:dayKey(Date.now()),hours,quality}); flash('sleep','Saved',true)
+  }
+  const statusLine = key => status[key] ? <p className="nf-note" role="status" style={{color:status[key].ok?'var(--green, #30d158)':'var(--red, #ff453a)'}}>{status[key].text}</p> : null
   return <div className="nf-wrap">
     <section className="nf-hero card">
       <div className="nf-topline"><span className="nf-mark">NF</span><span className="nf-kicker">OFFLINE TRAINING COPILOT</span><span className="nf-local">● On device</span></div>
@@ -59,15 +68,17 @@ export default function NeuroFuel({ S, entries, goals, bodyKg, plannedToday }) {
       <div className="nf-heading"><div><small>STIMULANT TRACKER</small><h3>Caffeine planner</h3></div><span className="nf-pill">Logged {num(analysis.caffeineTotal)} mg today</span></div>
       <div className="nf-cafstats"><div><small>Estimated active now</small><b>{num(analysis.caffeineEstimate)} mg</b></div><div><small>Estimated at bedtime</small><b>{num(caffeineAtBed)} mg</b></div></div>
       <p className="nf-note">Estimates use a simple half-life model ({config.caffeineHalfLife||5} h). Actual clearance varies; this is not a blood-caffeine measurement.</p>
-      <div className="nf-dose"><label>Source<select value={source} onChange={e=>setSource(e.target.value)}>{['Coffee','Tea','Pre-workout','Energy drink','Cola','Caffeine tablet','Other'].map(x=><option key={x}>{x}</option>)}</select></label><label>Dose (mg)<input inputMode="decimal" type="number" min="1" max="1000" value={dose} onChange={e=>setDose(e.target.value)}/></label><button onClick={addDose}>Log dose</button></div>
+      <div className="nf-dose"><label>Source<select value={source} onChange={e=>setSource(e.target.value)}>{['Coffee','Tea','Pre-workout','Energy drink','Cola','Caffeine tablet','Other'].map(x=><option key={x}>{x}</option>)}</select></label><label>Dose (mg)<input inputMode="decimal" type="text" value={dose} onChange={e=>setDose(e.target.value)}/></label><button type="button" onClick={addDose}>Log dose</button></div>
+      {statusLine('dose')}
       <div className="nf-cafhint">{analysis.nextCaffeine.text}</div>
       {todaysCaffeine.length>0 && <div className="nf-log">{todaysCaffeine.map(x=><div key={x.id}><span>{x.source} · {hhmm(x.at)}</span><b>{num(x.mg)} mg</b><button onClick={()=>removeCaffeine(x.id)} aria-label="Remove caffeine entry">×</button></div>)}</div>}
     </section>
 
     <section className="card nf-recovery">
       <div className="nf-heading"><div><small>RECOVERY FEEDBACK</small><h3>Sleep check-in</h3></div></div>
-      <div className="nf-dose"><label>Last night's sleep (hours)<input type="number" min="0" max="24" step="0.5" value={sleep} onChange={e=>setSleep(e.target.value)} placeholder="e.g. 7.5"/></label><label>Sleep quality<select value={quality} onChange={e=>setQuality(e.target.value)}><option value="unknown">Not rated</option><option value="poor">Poor</option><option value="average">Average</option><option value="good">Good</option></select></label></div>
-      <button className="nf-save" onClick={saveSleep}>Save sleep check-in</button>
+      <div className="nf-dose"><label>Last night's sleep (hours)<input type="text" inputMode="decimal" value={sleep} onChange={e=>setSleep(e.target.value)} placeholder="e.g. 7.5"/></label><label>Sleep quality<select value={quality} onChange={e=>setQuality(e.target.value)}><option value="unknown">Not rated</option><option value="poor">Poor</option><option value="average">Average</option><option value="good">Good</option></select></label></div>
+      <button type="button" className="nf-save" onClick={saveSleep}>Save sleep check-in</button>
+      {statusLine('sleep')}
       <p className="nf-note">Manual entry only. NeuroFuel does not read health sensors or infer sleep quality.</p>
     </section>
 

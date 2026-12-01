@@ -5,6 +5,7 @@ import { todayISO } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
 import { useNutrition, uid } from '../lib/nutrition/store.js'
 import { setLook, useLook, TINTS } from '../lib/look.js'
+import Appearance from './Appearance.jsx'
 import { useDay } from '../lib/nutrition/day.js'
 import { META, ORDER, GNAME, IDX, dayKey, hhmm, atOf, dayTotals, mealLabel } from '../lib/nutrition/engine.js'
 import { copyEntries, missingMeals, makeTemplate, suggestTemplate, entriesFromTemplate } from '../lib/nutrition/templates.js'
@@ -197,6 +198,8 @@ export default function Nutrition() {
       </div>
 
       <MeetSettings />
+
+      <Appearance />
 
       <div className="card ng-form">
         <div className="ng-sec first">Appearance</div>

@@ -3,3 +3,7 @@
 .nf-compare{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nf-compare>div{display:grid;gap:6px;padding:11px;border-radius:12px;background:var(--surface-2);min-width:0}.nf-compare b{font-size:10px}.nf-compare span{font-size:16px;font-weight:800}.nf-compare small{font-size:9px;line-height:1.4;color:var(--label-2)}
 
 .nf-tabs{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}.nf-tabs::-webkit-scrollbar{display:none}.nf-tabs button{flex:0 0 auto;min-width:62px;padding:8px 9px;font-size:12px;white-space:nowrap}
+
+.nf-wrap button:active { transform: scale(.98); transition: transform 120ms ease-out }
+.nf-wrap button { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1) }
+.nf-note[role="status"] { margin: 2px 0 0; font-size: 13px; font-weight: 600 }

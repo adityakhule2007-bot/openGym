@@ -8,3 +8,9 @@ Database Contents License. `macro-glass-web/foods-more.json` is a derived databa
 You must credit "OpenNutrition" with a link on every screen that shows its data, and keep the credit to
 "(c) Open Food Facts contributors" (https://world.openfoodfacts.org) for data that came from Open Food Facts.
 The app already shows these credits. Keep them if you share or publish it. Full texts are in this folder.
+
+# Design credits
+
+The live wallpaper idea is adapted from **String-Flow-Live-Wallpaper** (bhaitigam, MIT License); no code was copied.
+The glass-surface and appearance-panel ideas draw on **einui** (MIT License); the package is not used.
+Motion timing principles follow **Emil Kowalski's** animation skills (MIT License).

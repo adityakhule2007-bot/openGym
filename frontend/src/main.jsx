@@ -12,6 +12,7 @@ import './coach.css'
 import './index.css'
 import './glass.css'
 import { initLook } from './lib/look.js'
+import { initUi } from './lib/ui.js'
 import { hideBoot, handOverFromLaunchScreen } from './lib/boot.js'
 
 // App.jsx restores per-route scroll itself; the browser's own attempt races it.
@@ -20,6 +21,7 @@ window.addEventListener('error', hideBoot, { once: true })
 handOverFromLaunchScreen()
 
 initLook()
+initUi()
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
