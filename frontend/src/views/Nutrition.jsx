@@ -9,7 +9,8 @@ import { useDay } from '../lib/nutrition/day.js'
 import { META, ORDER, GNAME, IDX, dayKey, hhmm, atOf, dayTotals, mealLabel } from '../lib/nutrition/engine.js'
 import { copyEntries, missingMeals, makeTemplate, suggestTemplate, entriesFromTemplate } from '../lib/nutrition/templates.js'
 import { orphanShots, dropPhoto } from '../lib/nutrition/photos.js'
-import { cacheStats, clearCache } from '../lib/nutrition/cache.js'
+import StorageReadout from '../components/StorageReadout.jsx'
+import WallpaperPicker from '../components/WallpaperPicker.jsx'
 import { tap, ok, done, hapticsOn, setHaptics } from '../lib/nutrition/haptics.js'
 import { useNewIds, motionOn, applyMotion } from '../lib/nutrition/motion.js'
 import NutritionRings from './NutritionRings.jsx'
@@ -20,7 +21,7 @@ import NutritionTips from './NutritionTips.jsx'
 import NeuroFuel from './NeuroFuel.jsx'
 import NutritionBackup from './NutritionBackup.jsx'
 import { MeetCard, MeetSheet, MeetSettings } from './NutritionMeet.jsx'
-import { SaveMealSheet, CopySheet } from './NutritionMeals.jsx'
+import { SaveMealSheet, EditMealSheet, CopySheet } from './NutritionMeals.jsx'
 import { PhotoStrip, AddPhoto, Lightbox } from './NutritionPhotos.jsx'
 import './nutrition.css'
 
@@ -47,12 +48,13 @@ export default function Nutrition() {
   const update = useStore(s => s.update)
   const entries = useNutrition(s => s.entries)
   const goals = useNutrition(s => s.goals)
+  const goalHistory = useNutrition(s => s.goalHistory)
   const templates = useNutrition(s => s.templates)
   const shots = useNutrition(s => s.shots)
   const sleepLog = useNutrition(s => s.sleep)
   const water = useNutrition(s => s.water)
   const dayType = useNutrition(s => s.dayType)
-  const { removeEntry, addEntries, touchTemplate, addWater, undoWater, setGoals, setDayType, saveTemplate, addShot, removeShot, setShots } = useNutrition.getState()
+  const { removeEntry, addEntries, editMealGroup, touchTemplate, addWater, undoWater, setGoals, setDayType, saveTemplate, addShot, removeShot, setShots } = useNutrition.getState()
   const [tab, setTab] = useState('today')
   const [day, setDay] = useState(todayISO())
   const [sheet, setSheet] = useState(null)          // null | { tab }
@@ -61,9 +63,10 @@ export default function Nutrition() {
   const [motion, setMotion] = useState(motionOn())
   const [copy, setCopy] = useState(null)             // { items }
   const [save, setSave] = useState(null)             // { items, title, name, tag }
+  const [editGroup, setEditGroup] = useState(null)   // { ids, name, time }
+  const [expandedMeals, setExpandedMeals] = useState({})
   const [light, setLight] = useState(null)           // a photo record
   const [meetOpen, setMeetOpen] = useState(false)
-  const [cstats, setCstats] = useState(null)
   const { S, isToday, dayEntries, dayWater, tot, bodyKg, plannedToday, trainingDay, plan, using, eg, tips } = useDay(day)
 
   // Quick log: yesterday's meals that are not logged yet today, and a saved meal for this kind of day.
@@ -72,7 +75,12 @@ export default function Nutrition() {
   const suggested = dayEntries.length ? null : suggestTemplate(templates, trainingDay)
 
   const groups = []
-  for (const e of dayEntries) { const l = mealLabel(e.at); const g = groups.find(x => x.l === l); g ? g.items.push(e) : groups.push({ l, items: [e] }) }
+  for (const e of dayEntries) {
+    const l = e.mealName || mealLabel(e.at)
+    const g = groups.find(x => x.l === l)
+    g ? g.items.push(e) : groups.push({ l, items: [e] })
+  }
+  const toggleMeal = l => { tap(); setExpandedMeals(prev => ({ ...prev, [l]: !prev[l] })) }
   const dayShots = shots.filter(s => dayKey(s.at) === day)
   const fresh = useNewIds(dayEntries.map(e => e.id))
   const dayRange = () => { const [y, m, d] = day.split('-').map(Number); return { from: new Date(y, m - 1, d).getTime(), to: new Date(y, m - 1, d + 1).getTime() } }
@@ -93,11 +101,9 @@ export default function Nutrition() {
     if (dead.length) { dead.forEach(s => dropPhoto(s.id)); setShots(shots.filter(s => !dead.includes(s))) }
   }, [entries, shots, setShots])
 
-  useEffect(() => { if (tab === 'goals') cacheStats().then(setCstats) }, [tab])
-
-  const pickDay = d => { setDay(d); tap() }
   const doSame = () => { addEntries(copyEntries(missing, day, uid)); ok() }
   const doCopy = toDay => { addEntries(copyEntries(copy.items, toDay, uid)); ok(); setCopy(null); if (toDay !== day) pickDay(toDay) }
+  const pickDay = d => { setDay(d); tap() }
   const doSave = (name, tag) => { saveTemplate(makeTemplate({ id: 't' + uid(), name, tag, entries: save.items })); setSave(null) }
   const removePhoto = s => { dropPhoto(s.id); removeShot(s.id); setLight(null); tap() }
 
@@ -122,7 +128,10 @@ export default function Nutrition() {
       <div className="card ng-hero">
         <NutritionRings kcal={tot[0]} kcalGoal={eg.kcal}
           macros={[{ key: 'p', value: tot[IDX.p], goal: eg.p }, { key: 'c', value: tot[IDX.c], goal: eg.c }, { key: 'f', value: tot[IDX.f], goal: eg.f }]} />
-        <div className="ng-heroft"><span>{r0(tot[0])} eaten</span><span>{r0(eg.kcal)} {using ? 'meet-week ' : ''}goal</span></div>
+        <div className="ng-heroft">
+          <span><b>{r0(tot[0])}</b> / {r0(eg.kcal)} kcal</span>
+          <span>P {r0(tot[IDX.p])}/{r0(eg.p)} · C {r0(tot[IDX.c])}/{r0(eg.c)} · F {r0(tot[IDX.f])}/{r0(eg.f)}{using ? ' (meet)' : ''}</span>
+        </div>
       </div>
 
       {plan && <MeetCard plan={plan} using={using} onOpen={() => setMeetOpen(true)} />}
@@ -148,22 +157,37 @@ export default function Nutrition() {
 
       {groups.map((g, gi) => {
         const t = dayTotals(g.items), sh = split(t), gs = dayShots.filter(s => mealLabel(s.at) === g.l)
-        return <div className="card ng-meal" key={g.l} style={{ '--i': gi }}>
-          <div className="ng-mealhd"><b>{g.l}</b><span>{r0(t[0])} kcal</span></div>
+        const isOpen = !!expandedMeals[g.l]
+        const firstTime = hhmm(g.items[0].at)
+        return <div className={'card ng-meal' + (isOpen ? ' open' : ' collapsed')} key={g.l} style={{ '--i': gi }}>
+          <div className="ng-mealhd">
+            <button className="ng-mealtoggle" onClick={() => toggleMeal(g.l)} aria-expanded={isOpen}>
+              <b>{g.l}</b>
+              <Icon name={isOpen ? 'chevronUp' : 'chevronDown'} style={{ fontSize: 13 }} />
+            </button>
+            <div className="ng-row" style={{ gap: 6 }}>
+              <button className="iconbtn" style={{ width: 28, height: 28 }} onClick={() => { tap(); setEditGroup({ ids: g.items.map(x => x.id), name: g.l, time: firstTime }) }} aria-label={'Edit meal ' + g.l}><Icon name="pencil" /></button>
+              {isOpen && <span>{r0(t[0])} kcal</span>}
+            </div>
+          </div>
+          {/* Collapsed meal view shows only Protein, Carbs and Fats totals; ingredient details stay tucked away. */}
           <div className="ng-mmac" aria-label={`${g.l} macros`}>
             <span className="mp"><i />Protein <b>{r0(t[IDX.p])} g</b></span><span className="mc"><i />Carbs <b>{r0(t[IDX.c])} g</b></span><span className="mf"><i />Fat <b>{r0(t[IDX.f])} g</b></span>
           </div>
-          <div className="ng-mbar" aria-hidden="true"><i className="p" style={{ width: sh[0] + '%' }} /><i className="c" style={{ width: sh[1] + '%' }} /><i className="f" style={{ width: sh[2] + '%' }} /></div>
-          <PhotoStrip shots={gs} onOpen={setLight} />
-          {g.items.map(e => <div className={'ng-entry' + (fresh.has(e.id) ? ' new' : '')} key={e.id}>
-            <time>{hhmm(e.at)}</time>
-            <div><span>{e.name}</span><small>{e.desc} · {r0(e.v[1])}P {r0(e.v[2])}C {r0(e.v[3])}F</small></div>
-            <b>{r0(e.v[0])}</b>
-            <button className="iconbtn" onClick={() => { tap(); removeEntry(e.id) }} aria-label={'Remove ' + e.name}><Icon name="xmark" /></button>
-          </div>)}
+          {isOpen && <>
+            <div className="ng-mbar" aria-hidden="true"><i className="p" style={{ width: sh[0] + '%' }} /><i className="c" style={{ width: sh[1] + '%' }} /><i className="f" style={{ width: sh[2] + '%' }} /></div>
+            <PhotoStrip shots={gs} onOpen={setLight} />
+            {g.items.map(e => <div className={'ng-entry' + (fresh.has(e.id) ? ' new' : '')} key={e.id}>
+              <time>{hhmm(e.at)}</time>
+              <div><span>{e.name}</span><small>{e.desc} · {r0(e.v[1])}P {r0(e.v[2])}C {r0(e.v[3])}F</small></div>
+              <b>{r0(e.v[0])}</b>
+              <button className="iconbtn" onClick={() => { tap(); removeEntry(e.id) }} aria-label={'Remove ' + e.name}><Icon name="xmark" /></button>
+            </div>)}
+          </>}
           <div className="ng-acts">
             <AddPhoto at={g.items[0].at} onAdded={addShot} />
             <button className="ng-act" onClick={() => { tap(); setCopy({ items: g.items }) }}><Icon name="copy" /><span>Copy</span></button>
+            <button className="ng-act" onClick={() => toggleMeal(g.l)}><Icon name={isOpen ? 'minimize' : 'layers'} /><span>{isOpen ? 'Stack ingredients' : `Ingredients (${g.items.length})`}</span></button>
             <button className="ng-act" onClick={() => { tap(); setSave({ items: g.items, title: 'Save meal', name: g.l, tag: 'any' }) }}><Icon name="star" /><span>Save meal</span></button>
           </div>
         </div>
@@ -174,7 +198,7 @@ export default function Nutrition() {
 
     {tab === 'neuro' && <NeuroFuel S={S} entries={entries} goals={eg} bodyKg={bodyKg} plannedToday={plannedToday} />}
     {tab === 'fuel' && <NutritionFuel S={S} bodyKg={bodyKg} carbsToday={tot[IDX.c]} carbGoal={eg.c} onAdd={() => setSheet({ tab: 'search' })} />}
-    {tab === 'trends' && <NutritionCharts entries={entries} water={water} sleep={sleepLog} endDay={todayISO()} goals={goals} />}
+    {tab === 'trends' && <NutritionCharts entries={entries} water={water} sleep={sleepLog} endDay={todayISO()} goals={goals} goalHistory={goalHistory} />}
     {tab === 'meet' && <>{plan ? <MeetCard plan={plan} using={using} onOpen={() => setMeetOpen(true)} /> : <div className="card ng-empty">No meet date set.<small>Set one below and the plan for the final days appears here.</small></div>}<MeetSettings /></>}
 
     {tab === 'micros' && <>{Object.keys(ORDER).map(g => <div className="card" key={g}>
@@ -204,7 +228,7 @@ export default function Nutrition() {
           <button key={k} role="radio" aria-checked={(S.theme || 'dark') === k} className={(S.theme || 'dark') === k ? 'on' : ''} onClick={() => { tap(); update(s => { s.theme = k }) }}>{l}</button>)}</div>
         <label className="ng-toggle"><input type="checkbox" checked={look.amoled} onChange={e => { setLook({ amoled: e.target.checked }); tap() }} /> AMOLED black (dark theme)</label>
         <label className="ng-toggle"><input type="checkbox" checked={look.glass} onChange={e => { setLook({ glass: e.target.checked }); tap() }} /> Liquid glass theme for the whole app</label>
-        <label className="ng-toggle"><input type="checkbox" checked={look.wave} disabled={!look.glass} onChange={e => { setLook({ wave: e.target.checked }); tap() }} /> Live wave background</label>
+        <WallpaperPicker />
         <div className="ng-tints" role="radiogroup" aria-label="Glass tint">{TINTS.map(t => <button key={t.id} role="radio" aria-checked={look.tint === t.id} className={look.tint === t.id ? 'on' : ''}
           onClick={() => { setLook({ tint: t.id }); tap() }} aria-label={t.label}>
           <span style={{ background: `conic-gradient(from 200deg, ${t.sw[0]}, ${t.sw[1]}, ${t.sw[2]}, ${t.sw[0]})` }} /><small>{t.label}</small></button>)}</div>
@@ -214,11 +238,7 @@ export default function Nutrition() {
         <p className="ng-muted">Haptics follow openGym Settings → Vibrate as well. Animations also stop when the phone’s “Remove animations” is on.</p>
       </div>
 
-      <div className="card ng-form">
-        <div className="ng-sec first">Offline food cache</div>
-        <p className="ng-muted">{cstats ? `${cstats.searches} saved search${cstats.searches === 1 ? '' : 'es'} and ${cstats.products} scanned product${cstats.products === 1 ? '' : 's'} are kept on this phone, so they open without a connection.` : 'Saved Open Food Facts searches and scanned products are kept on this phone.'}</p>
-        <button className="ng-btn ghost" onClick={async () => { await clearCache(); setCstats(await cacheStats()); tap() }}>Clear saved results</button>
-      </div>
+      <StorageReadout />
 
       <NutritionBackup />
       <p className="ng-muted">Your nutrition diary, saved meals, meet date and foods stay on this phone. They are not part of openGym sync or its own backup, so use Diet backup above to keep a copy (meal photos are not included). Searching Open Food Facts or looking up a barcode sends only that search or barcode to openfoodfacts.org, and only when you ask.</p>
@@ -228,6 +248,14 @@ export default function Nutrition() {
     {sheet && <FoodSheet day={day} startTab={sheet.tab} onClose={() => setSheet(null)} />}
     {copy && <CopySheet day={day} count={copy.items.length} onPick={doCopy} onClose={() => setCopy(null)} />}
     {save && <SaveMealSheet title={save.title} defaultName={save.name} defaultTag={save.tag} onSave={doSave} onClose={() => setSave(null)} />}
+    {editGroup && <EditMealSheet
+      title="Edit meal"
+      defaultName={editGroup.name}
+      defaultTime={editGroup.time}
+      count={editGroup.ids.length}
+      onClose={() => setEditGroup(null)}
+      onSave={({ name, time }) => { editMealGroup(editGroup.ids, { name, time, day }); setEditGroup(null) }}
+    />}
     {light && <Lightbox shot={light} onClose={() => setLight(null)} onDelete={removePhoto} />}
     {meetOpen && plan && <MeetSheet plan={plan} onClose={() => setMeetOpen(false)} />}
   </div>

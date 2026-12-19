@@ -14,6 +14,7 @@ import {
   searchFoods, foodFromRow, looksLikeBarcode, fmtQty,
 } from '../lib/nutrition/engine.js'
 import CustomFoodForm from './NutritionCustomFood.jsx'
+import CameraScan from '../components/CameraScan.jsx'
 
 const url = name => new URL('nutrition/' + name, document.baseURI).href
 const r0 = n => Math.round(n)
@@ -38,9 +39,12 @@ function blurb(f) {
   const kcal = r0(f.u === 'g' ? (sv ? f.v[0] * sv.g / 100 : f.v[0]) : f.v[0])
   return (f.u === 'g' ? (sv ? sv.l : 'per 100 g') : (f.s || '1 serving')) + ' · ' + kcal + ' kcal'
 }
-const Row = ({ f, onPick }) => <button className="ng-item" onClick={() => onPick(f)}>
-  <span>{f.n}</span><small>{blurb(f)}{f.src ? <em className={'ng-src s' + f.src.charAt(0)}>{f.src}</em> : null}</small>
-</button>
+const Row = ({ f, onPick, trailing }) => <div className="ng-item-row">
+  <button className="ng-item" onClick={() => onPick(f)}>
+    <span>{f.n}</span><small>{blurb(f)}{f.src ? <em className={'ng-src s' + f.src.charAt(0)}>{f.src}</em> : null}</small>
+  </button>
+  {trailing}
+</div>
 
 function Detail({ food, day, scanned, onBack, onClose, onEdit, onAdded, onFix }) {
   const addEntry = useNutrition(s => s.addEntry)
@@ -100,26 +104,41 @@ function Detail({ food, day, scanned, onBack, onClose, onEdit, onAdded, onFix })
   </div>
 }
 
-// Saved meals and day templates: tap Add to log all of it on the day being viewed, at the times it was saved with.
+// Saved meals and day templates: tap Add to log, Edit to rename/change time (updates all ingredients), or Delete.
 function MealsTab({ day, onClose }) {
   const templates = useNutrition(s => s.templates)
   const addEntries = useNutrition(s => s.addEntries)
+  const updateTemplate = useNutrition(s => s.updateTemplate)
   const touch = useNutrition(s => s.touchTemplate)
   const del = useNutrition(s => s.deleteTemplate)
   const [sure, setSure] = useState(null)
+  const [editing, setEditing] = useState(null)
   if (!templates.length) return <div className="ng-list"><p className="ng-muted">Save a meal or a whole day from the Diary (the star on a meal, or “Save day”) and it shows here for one-tap logging. Tag it as a training day or a rest day and the Diary will suggest it.</p></div>
   return <div className="ng-list">
     {templates.map(t => {
       const tot = templateTotals(t)
+      const firstTime = t.items[0]?.t || '12:00'
       return <div className="ng-tpl" key={t.id}>
-        <div><span>{t.name}</span><small>{t.items.length} item{t.items.length === 1 ? '' : 's'} · {r0(tot[0])} kcal · {r0(tot[1])}P {r0(tot[2])}C {r0(tot[3])}F<em className="ng-src">{tagLabel(t.tag)}</em></small></div>
+        <div><span>{t.name}</span><small>{firstTime} · {t.items.length} item{t.items.length === 1 ? '' : 's'} · {r0(tot[0])} kcal · {r0(tot[1])}P {r0(tot[2])}C {r0(tot[3])}F<em className="ng-src">{tagLabel(t.tag)}</em></small></div>
         <div className="ng-row">
+          <button className="iconbtn" onClick={() => { tap(); setEditing({ id: t.id, name: t.name, time: firstTime }) }} aria-label={'Edit ' + t.name}><Icon name="pencil" /></button>
           <button className="ng-chip" onClick={() => { addEntries(entriesFromTemplate(t, day, uid)); touch(t.id); ok(); onClose() }}>Add</button>
           {sure === t.id ? <button className="ng-chip ghost" onClick={() => { del(t.id); setSure(null); tap() }}>Delete?</button>
             : <button className="iconbtn" onClick={() => setSure(t.id)} aria-label={'Delete ' + t.name}><Icon name="trash" /></button>}
         </div>
       </div>
     })}
+    {editing && <div className="ng-notebox" style={{ marginTop: 10 }}>
+      <div className="ng-form">
+        <div className="ng-sec first">Edit saved meal</div>
+        <label className="ng-f"><span>Name</span><input className="ng-in" value={editing.name} maxLength={60} onChange={e => setEditing({ ...editing, name: e.target.value })} /></label>
+        <label className="ng-f"><span>Time (updates all ingredients)</span><input className="ng-in" type="time" value={editing.time} onChange={e => setEditing({ ...editing, time: e.target.value })} /></label>
+        <div className="ng-row">
+          <button className="ng-btn ghost" onClick={() => setEditing(null)}>Cancel</button>
+          <button className="ng-btn" disabled={!editing.name.trim() || !/^\d{2}:\d{2}$/.test(editing.time)} onClick={() => { updateTemplate(editing.id, { name: editing.name, time: editing.time }); ok(); setEditing(null) }}>Save</button>
+        </div>
+      </div>
+    </div>}
   </div>
 }
 
@@ -127,6 +146,7 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
   const customFoods = useNutrition(s => s.customFoods)
   const recentFoods = useNutrition(s => s.recentFoods)
   const favorites = useNutrition(s => s.favorites)
+  const removeFavorite = useNutrition(s => s.removeFavorite)
   const addEntry = useNutrition(s => s.addEntry)
   const saveFood = useNutrition(s => s.saveFood)
   const deleteFood = useNutrition(s => s.deleteFood)
@@ -145,6 +165,7 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
   const [force, setForce] = useState(false)
   const [quick, setQuick] = useState({ name: '', k: '', p: '', c: '', f: '' })
   const [qtime, setQtime] = useState(hhmm(Date.now()))
+  const [webCamOpen, setWebCamOpen] = useState(false)
   const token = useRef(0)
   const photoIn = useRef(null)
 
@@ -195,8 +216,9 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
     setWeb({ s: 'loading', items: [], from: '', t: 0, stale: false })
     try { const r = await searchOFF(q, 24, { refresh }); if (my === token.current) setWeb({ s: 'done', ...r }) } catch { if (my === token.current) setWeb({ s: 'error', items: [], from: '', t: 0, stale: false }) }
   }
-  const scanMsg = e => ({ unsupported: 'This phone can’t scan barcodes. Type the number or use a photo.', 'permission-denied': 'Camera permission is needed to scan. You can type the number or use a photo of the barcode.', web: 'Scanning needs the app. Type the number or use a photo of the barcode.' }[e?.message] || 'The scanner could not start. Type the number or use a photo of the barcode.')
+  const scanMsg = e => ({ unsupported: 'This phone can’t scan barcodes. Type the number or use a photo.', 'permission-denied': 'Camera permission is needed to scan. You can type the number or use a photo of the barcode.', busy: 'Scanner is already open. Wait a moment and try again.', web: 'Scanning uses the browser camera below.' }[e?.message] || 'The scanner could not start. Type the number or use a photo of the barcode.')
   const scan = async () => {
+    if (!MOBILE) { setWebCamOpen(true); return }
     try { const c = await scanProduct(); if (c) { tap(); setQ(c) } } catch (e) { setBc({ s: 'network', msg: scanMsg(e), draft: null, code: '' }) }
   }
   // A still photo of the barcode: helps with curved tubs and glare, where live scanning struggles.
@@ -218,7 +240,18 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
   const reset = () => { setPick(null); setAdded(null); setScanned(false); setQ('') }
 
   let body
-  if (form) {
+  if (webCamOpen) {
+    body = <CameraScan
+      mode="product"
+      title="Scan food barcode"
+      onFound={code => {
+        setWebCamOpen(false)
+        const digits = code?.value ? String(code.value).replace(/\D/g, '') : ''
+        if (digits) { tap(); setQ(digits) }
+      }}
+      onCancel={() => setWebCamOpen(false)}
+    />
+  } else if (form) {
     body = <CustomFoodForm initial={form === 'new' ? null : form} onCancel={() => setForm(null)}
       onSave={f => { const saved = saveFood(f); ok(); setForm(null); setBc({ s: 'idle', msg: '', draft: null, code: '' }); setScanned(!!saved.ean); setPick(saved) }}
       onDelete={f => { deleteFood(f.id); setForm(null); setPick(null) }} />
@@ -243,7 +276,7 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
       {tab === 'search' && <>
         <div className="ng-searchrow">
           <input className="ng-in" autoFocus={!startScan} inputMode="search" placeholder="Search foods, brands or type a barcode…" value={q} onChange={e => setQ(e.target.value)} />
-          {MOBILE && <button className="iconbtn ng-scan" onClick={scan} aria-label="Scan barcode"><Icon name="camera" /></button>}
+          <button className="iconbtn ng-scan" onClick={scan} aria-label="Scan barcode"><Icon name="camera" /></button>
           <button className="iconbtn ng-scan" onClick={() => photoIn.current?.click()} aria-label="Read a barcode from a photo"><Icon name="image" /></button>
           <input ref={photoIn} type="file" accept="image/*" hidden onChange={fromPhoto} />
         </div>
@@ -256,7 +289,8 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
         </div>}
         <div className="ng-list">
           {libErr && <p className="ng-err">The built-in food library didn’t load, so some foods may be missing. <button className="ng-link" onClick={retryLib}>Retry</button></p>}
-          {!q.trim() && favorites.length > 0 && <><div className="ng-sec">Favourites</div>{favorites.slice(0, 12).map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }} />)}</>}
+          {!q.trim() && favorites.length > 0 && <><div className="ng-sec">Favourites</div>{favorites.slice(0, 12).map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }}
+            trailing={<button className="iconbtn" onClick={ev => { ev.stopPropagation(); tap(); removeFavorite(f.id) }} aria-label={'Remove ' + f.n + ' from favourites'}><Icon name="xmark" /></button>} />)}</>}
           {!q.trim() && recentFoods.length > 0 && <><div className="ng-sec">Recent</div>{recentFoods.slice(0, 12).map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }} />)}</>}
           {!q.trim() && !recentFoods.length && !libErr && <p className="ng-muted">{core ? core.length : '…'} built-in foods and dishes (IFCT 2017), a ~40,000-item library, and Open Food Facts online. Search by name, scan a barcode, or read one from a photo.</p>}
           {q.trim() && !looksLikeBarcode(q) && !results.length && core && !libErr && <p className="ng-muted">Nothing found on this phone.</p>}
@@ -275,7 +309,8 @@ export default function FoodSheet({ day, onClose, startTab = 'search', startScan
       {tab === 'mine' && <div className="ng-list">
         <button className="ng-btn" onClick={() => setForm('new')}>+ New custom food</button>
         {!customFoods.length && <p className="ng-muted">Your own foods and the ones you star show here, with every nutrient and serving size you saved. A food saved with its barcode is found again when you scan it.</p>}
-        {customFoods.map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }} />)}
+        {customFoods.map(f => <Row key={f.id} f={f} onPick={x => { setScanned(false); setPick(x) }}
+          trailing={<button className="iconbtn" onClick={ev => { ev.stopPropagation(); tap(); setForm(f) }} aria-label={'Edit macros for ' + f.n}><Icon name="pencil" /></button>} />)}
       </div>}
 
       {tab === 'meals' && <MealsTab day={day} onClose={onClose} />}

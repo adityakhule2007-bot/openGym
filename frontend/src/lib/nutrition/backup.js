@@ -13,7 +13,7 @@ const vec = v => (Array.isArray(v) && v.length <= N + 8 ? Array.from({ length: N
 
 export function buildBackup(s, now = Date.now()) {
   return { app: APP, version: BACKUP_VERSION, exportedAt: new Date(now).toISOString(),
-    data: { entries: s.entries, water: s.water, recentFoods: s.recentFoods, customFoods: s.customFoods, goals: s.goals, templates: s.templates || [], meet: s.meet || null,
+    data: { entries: s.entries, water: s.water, recentFoods: s.recentFoods, customFoods: s.customFoods, goals: s.goals, goalHistory: s.goalHistory || [], templates: s.templates || [], meet: s.meet || null,
       caffeine: s.caffeine || [], neuroFuel: s.neuroFuel || {}, sleep: s.sleep || [],
       favorites: s.favorites || [], dayType: s.dayType === 'rest' ? 'rest' : 'training', trainingGoals: s.trainingGoals || s.goals, restGoals: s.restGoals || s.goals } }
 }
@@ -21,7 +21,9 @@ export function buildBackup(s, now = Date.now()) {
 const cleanEntry = e => {
   const v = vec(e?.v)
   if (!e || typeof e.id !== 'string' || !isNum(e.at) || !v || !str(e.name)) return null
-  return { id: str(e.id, 64), at: e.at, name: str(e.name), desc: str(e.desc), v }
+  const out = { id: str(e.id, 64), at: e.at, name: str(e.name), desc: str(e.desc), v }
+  if (typeof e.mealName === 'string' && e.mealName.trim()) out.mealName = str(e.mealName.trim(), 60)
+  return out
 }
 const cleanWater = w => (w && typeof w.id === 'string' && isNum(w.at) && isNum(w.ml) && w.ml > 0 && w.ml < 10000 ? { id: str(w.id, 64), at: w.at, ml: w.ml } : null)
 const cleanFood = (f, custom = true) => {
@@ -49,7 +51,17 @@ const cleanTemplate = t => {
 
 const QUALITY = ['unknown', 'poor', 'average', 'good']
 const cleanCaffeine = c => (c && typeof c.id === 'string' && isNum(c.at) && isNum(c.mg) && c.mg > 0 && c.mg <= 1000 ? { id: str(c.id, 64), at: c.at, mg: c.mg, source: str(c.source, 40) || 'Other' } : null)
-const cleanSleep = n => (n && /^\d{4}-\d{2}-\d{2}$/.test(n.day) && isNum(n.hours) && n.hours >= 0 && n.hours <= 24 ? { day: n.day, hours: n.hours, quality: QUALITY.includes(n.quality) ? n.quality : 'unknown' } : null)
+const cleanSleep = n => {
+  if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(n.day) || !isNum(n.hours) || n.hours < 0 || n.hours > 24) return null
+  const out = { day: n.day, hours: n.hours, quality: QUALITY.includes(n.quality) ? n.quality : 'unknown' }
+  if (Array.isArray(n.entries)) {
+    out.entries = n.entries
+      .filter(e => e && /^\d{2}:\d{2}$/.test(e.start) && /^\d{2}:\d{2}$/.test(e.end) && isNum(e.minutes) && e.minutes > 0 && e.minutes <= 1440)
+      .map(e => ({ id: str(e.id || '', 64) || 's', start: e.start, end: e.end, minutes: e.minutes, quality: QUALITY.includes(e.quality) ? e.quality : out.quality }))
+  }
+  return out
+}
+const cleanGoalHist = g => (g && /^\d{4}-\d{2}-\d{2}$/.test(g.day) ? { day: g.day, ...cleanGoals(g) } : null)
 const NF_NUM = { caffeineCutoffHours: [4, 12], caffeineHalfLife: [3, 10], caffeineLimit: [0, 1000], sleepLoggedAt: [0, 1e14] }
 const cleanNeuroFuel = c => {
   const out = {}
@@ -75,8 +87,9 @@ export function parseBackup(text) {
   const skipped = [entries, water, customFoods, recent, favs, templates, caffeine, sleep].reduce((n, a) => n + a.filter(x => !x).length, 0)
   const goals = cleanGoals(d.goals)
   const dayType = d.dayType === 'rest' ? 'rest' : 'training'
+  const goalHistory = list(d.goalHistory, cleanGoalHist).filter(Boolean)
   const out = { entries: entries.filter(Boolean), water: water.filter(Boolean), customFoods: customFoods.filter(Boolean), recentFoods: recent.filter(Boolean),
-    templates: templates.filter(Boolean), meet: d.meet ? cleanMeet(d.meet) : null, caffeine: caffeine.filter(Boolean), sleep: sleep.filter(Boolean), neuroFuel: cleanNeuroFuel(d.neuroFuel), goals, skipped,
+    templates: templates.filter(Boolean), meet: d.meet ? cleanMeet(d.meet) : null, caffeine: caffeine.filter(Boolean), sleep: sleep.filter(Boolean), neuroFuel: cleanNeuroFuel(d.neuroFuel), goals, goalHistory, skipped,
     favorites: favs.filter(Boolean), dayType, trainingGoals: cleanGoals(d.trainingGoals, goals), restGoals: cleanGoals(d.restGoals, goals) }
   if (!out.entries.length && !out.water.length && !out.customFoods.length && !out.templates.length && !out.favorites.length && !out.caffeine.length && !out.sleep.length) throw new Error('empty')
   return out
@@ -96,8 +109,9 @@ export function mergeData(cur, inc) {
     sleep: [...new Map([...(inc.sleep || []), ...(cur.sleep || [])].map(x => [x.day, x])).values()].sort((a, b) => (a.day < b.day ? -1 : 1)),
     neuroFuel: { ...inc.neuroFuel, ...cur.neuroFuel },
     favorites: byId(cur.favorites || [], inc.favorites || [], false).slice(0, 100),
+    goalHistory: [...new Map([...(inc.goalHistory || []), ...(cur.goalHistory || [])].map(x => [x.day, x])).values()].sort((a, b) => (a.day < b.day ? -1 : 1)),
     goals: cur.goals, dayType: cur.dayType, trainingGoals: cur.trainingGoals, restGoals: cur.restGoals,
   }
 }
-export const replaceData = inc => ({ entries: inc.entries, water: inc.water, customFoods: inc.customFoods, recentFoods: inc.recentFoods, templates: inc.templates || [], meet: inc.meet || null, caffeine: inc.caffeine || [], sleep: inc.sleep || [], neuroFuel: inc.neuroFuel || {}, goals: inc.goals,
+export const replaceData = inc => ({ entries: inc.entries, water: inc.water, customFoods: inc.customFoods, recentFoods: inc.recentFoods, templates: inc.templates || [], meet: inc.meet || null, caffeine: inc.caffeine || [], sleep: inc.sleep || [], neuroFuel: inc.neuroFuel || {}, goals: inc.goals, goalHistory: inc.goalHistory || [],
   favorites: inc.favorites || [], dayType: inc.dayType, trainingGoals: inc.trainingGoals, restGoals: inc.restGoals })

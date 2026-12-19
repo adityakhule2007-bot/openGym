@@ -133,7 +133,7 @@
 .ng-anatomy { padding-bottom:12px }
 .ng-anatomy .bodymap { justify-content:center; gap:6px; margin:4px 0 }
 .ng-anatomy .bm-v { max-height:min(40vh,300px) }
-.ng-fstate { margin:10px auto 0; width:fit-content; text-align:center; padding:8px 16px; border-radius:16px; background:rgba(255,255,255,.14); -webkit-backdrop-filter:blur(16px) saturate(1.6); backdrop-filter:blur(16px) saturate(1.6); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 8px 20px rgba(0,0,0,.3); display:grid; gap:1px }
+.ng-fstate { margin:10px auto 0; width:fit-content; text-align:center; padding:8px 16px; border-radius:16px; background:rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(255,255,255,.1), 0 8px 20px rgba(0,0,0,.3); display:grid; gap:1px }
 .ng-fstate small { font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--label-2) } .ng-fstate b { font-size:14px }
 .ng-flegend { display:flex; justify-content:center; gap:16px; font-size:12.5px; color:var(--label-2); margin-top:6px }
 .ng-flegend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:var(--surface-3) }
@@ -262,7 +262,7 @@ html[data-ng-motion="0"] .ng *, html[data-ng-motion="0"] .ng-sheet, html[data-ng
   transition: transform .32s cubic-bezier(.23, 1, .32, 1), opacity .32s cubic-bezier(.23, 1, .32, 1) }
 .ng-stack .ng-tip[style*="--d: 0"] { cursor: pointer }
 .ng-stack .ng-tip[style*="--d: 0"]:active { transform: scale(.98) }
-.ng-stack .ng-tip[style*="--d: 3"] { opacity: 0; pointer-events: none; -webkit-backdrop-filter: none; backdrop-filter: none }
+.ng-stack .ng-tip[style*="--d: 3"] { opacity: 0; pointer-events: none }
 .ng-stack .ng-tip:not([style*="--d: 0"]) > div { opacity: .0; transition: opacity .2s }
 .ng-stackbar { display: flex; justify-content: space-between }
 @media (prefers-reduced-motion: reduce) { .ng-stack .ng-tip { transition: none } }

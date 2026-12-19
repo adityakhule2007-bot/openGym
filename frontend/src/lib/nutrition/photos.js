@@ -4,8 +4,8 @@
 import { idb } from './idb.js'
 import { dayKey, mealLabel } from './engine.js'
 
-export const MAX_SIDE = 1280
-export const QUALITY = 0.82
+export const MAX_SIDE = 960
+export const QUALITY = 0.76
 
 // Largest size that fits in a max x max box, keeping the shape; never enlarges.
 export function fitSize(w, h, max = MAX_SIDE) {
@@ -36,7 +36,9 @@ export async function shrink(file, max = MAX_SIDE, quality = QUALITY) {
   canvas.width = w; canvas.height = h
   canvas.getContext('2d').drawImage(img, 0, 0, w, h)
   if (typeof img.close === 'function') img.close()
-  const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality))
+  // Prefer WebP for smaller footprint on modern Android/iOS WebViews, falling back to JPEG.
+  let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality))
+  if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality))
   if (!blob) throw new Error('encode-failed')
   return blob
 }

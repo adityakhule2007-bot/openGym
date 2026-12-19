@@ -4,13 +4,13 @@ import { entryFromMacros, atOf } from './engine.js'
 
 describe('photo size', () => {
   it('shrinks the long side to the limit and keeps the shape', () => {
-    expect(fitSize(4000, 3000)).toEqual({ w: 1280, h: 960 })
-    expect(fitSize(3000, 4000)).toEqual({ w: 960, h: 1280 })
+    expect(fitSize(4000, 3000)).toEqual({ w: 960, h: 720 })
+    expect(fitSize(3000, 4000)).toEqual({ w: 720, h: 960 })
   })
   it('never enlarges and survives bad input', () => {
     expect(fitSize(800, 600)).toEqual({ w: 800, h: 600 })
     expect(fitSize(0, 10)).toEqual({ w: 0, h: 0 })
-    expect(fitSize(10000, 1)).toEqual({ w: 1280, h: 1 })
+    expect(fitSize(10000, 1)).toEqual({ w: 960, h: 1 })
   })
 })
 

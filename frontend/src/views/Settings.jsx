@@ -60,6 +60,8 @@ import { csvExportSheet } from '../components/CsvExportSheet.jsx'
 import GymReminderPage, { GymEditPage } from './GymReminder.jsx'
 import { readGymConfig } from '../lib/gym-reminder.js'
 import { THEMES, inSeason, seasonChoice, activeSeason } from '../lib/seasonal.js'
+import WallpaperPicker from '../components/WallpaperPicker.jsx'
+import StorageReadout from '../components/StorageReadout.jsx'
 
 /* Settings (v1.3.11). The root is one screen: an account card, eleven rows that each open a page
    (/settings/<page>), and a search over every row. Rare things live one level further down
@@ -857,6 +859,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         <Row icon="pumpkin" iconTint="var(--orange)" title={t('Seasonal themes')} subtitle={t('Little extras for the time of year.')}
           value={activeSeasonTitle(S)} accessory="chevron" onClick={() => open('themes')} />
       </Section>
+      <Section title={t('Live background & liquid glass')}>
+        <div style={{ padding: '12px 14px' }}>
+          <WallpaperPicker />
+        </div>
+      </Section>
       <Section title={t('On Home')}>
         {/* Membership QR codes on Home (views/CheckIn.jsx); off = no Home card, no route. */}
         <Row icon="qr" iconTint="var(--blue)" title={t('Gym check-in')}
@@ -938,6 +945,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           accessory="chevron" onClick={importFromHevy} />
       </Section>
       {hasMedia && <Section><MediaRow /></Section>}
+      <Section title={t('Storage')}>
+        <div style={{ padding: '12px 14px' }}>
+          <StorageReadout compact />
+        </div>
+      </Section>
       <Section>
         <Row icon="trash" iconTint="var(--red)" title={t('Reset everything')} danger onClick={resetEverything} />
       </Section>

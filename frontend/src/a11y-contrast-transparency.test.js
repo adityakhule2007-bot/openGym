@@ -62,19 +62,10 @@ describe('Increase Contrast (#707)', () => {
   })
 })
 
-describe('Reduce Transparency (#708)', () => {
-  // Every blurred surface in a sheet has to be listed in that sheet's own
-  // prefers-reduced-transparency block, with the blur off. A new frosted bar that forgets it
-  // stays see-through for the people who asked for less of exactly that.
-  it.each(['index.css', 'coach.css'])('%s: no surface keeps its blur', (file) => {
+describe('Zero CSS blur (Liquid Glass refraction)', () => {
+  it.each(['index.css', 'coach.css', 'glass.css', 'views/nutrition.css'])('%s: uses no backdrop-filter blur or filter: blur()', (file) => {
     const css = read(file)
-    const reduce = block(css, /@media\s*\(prefers-reduced-transparency:\s*reduce\)/)
-    const off = [...reduce.matchAll(/([^{}]+)\{[^}]*(?:^|;)\s*backdrop-filter:none/g)]
-      .flatMap((m) => m[1].split(',').map((s) => s.trim()))
-    const blurred = [...css.matchAll(/([^{}]+)\{[^}]*backdrop-filter:[^;}]*blur\(/g)]
-      .flatMap((m) => m[1].split(',').map((s) => s.trim()))
-      .filter((s) => !s.startsWith('@'))
-    expect(blurred.length).toBeGreaterThan(0)
-    for (const sel of blurred) expect(off, sel).toContain(sel)
+    const blurred = [...css.matchAll(/(?:-webkit-)?backdrop-filter\s*:\s*[^;}]*blur\(|filter\s*:\s*blur\(/g)]
+    expect(blurred.length, file).toBe(0)
   })
 })

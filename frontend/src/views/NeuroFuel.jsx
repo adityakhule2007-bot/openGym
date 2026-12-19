@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNutrition } from '../lib/nutrition/store.js'
 import { analyseNeuroFuel, caffeineRemainingMg } from '../lib/nutrition/neurofuel.js'
 import { dayKey, hhmm } from '../lib/nutrition/engine.js'
+import SleepTracker from '../components/SleepTracker.jsx'
 import './neurofuel.css'
 
 const num = n => Math.round(Number(n)||0)
@@ -11,22 +12,14 @@ export default function NeuroFuel({ S, entries, goals, bodyKg, plannedToday }) {
   const setConfig = useNutrition(s=>s.setNeuroFuel)
   const addCaffeine = useNutrition(s=>s.addCaffeine)
   const removeCaffeine = useNutrition(s=>s.removeCaffeine)
-  const logSleep = useNutrition(s=>s.logSleep)
   const [dose,setDose] = useState('80')
   const [source,setSource] = useState('Coffee')
-  const [sleep,setSleep] = useState(config.sleepHours || '')
-  const [quality,setQuality] = useState(config.sleepQuality || 'unknown')
   const [showSettings,setShowSettings] = useState(false)
   const analysis = useMemo(()=>analyseNeuroFuel({ entries, caffeine, workouts:S?.workouts||[], bodyKg, goals, config, S, plannedToday }),[entries,caffeine,S,bodyKg,goals,config,plannedToday])
   const todaysCaffeine = caffeine.filter(x=>dayKey(x.at)===dayKey(Date.now())).sort((a,b)=>b.at-a.at)
   const nextSession = new Date(analysis.sessionAt)
   const caffeineAtBed = caffeineRemainingMg(caffeine, (()=>{const [h,m]=String(config.bedtime||'23:00').split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);return d.getTime()})(), config.caffeineHalfLife)
   const addDose = () => { const mg=Number(dose); if (mg>0 && mg<=1000) { addCaffeine({mg,source}); setDose('80') } }
-  const saveSleep = () => {
-    const hours = sleep===''?'':Math.max(0,Math.min(24,Number(sleep)))
-    setConfig({sleepHours:hours===''?'':String(hours),sleepQuality:quality,sleepLoggedAt:Date.now()})
-    if (hours!=='' && Number.isFinite(hours)) logSleep({day:dayKey(Date.now()),hours,quality})
-  }
   return <div className="nf-wrap">
     <section className="nf-hero card">
       <div className="nf-topline"><span className="nf-mark">NF</span><span className="nf-kicker">OFFLINE TRAINING COPILOT</span><span className="nf-local">● On device</span></div>
@@ -65,10 +58,8 @@ export default function NeuroFuel({ S, entries, goals, bodyKg, plannedToday }) {
     </section>
 
     <section className="card nf-recovery">
-      <div className="nf-heading"><div><small>RECOVERY FEEDBACK</small><h3>Sleep check-in</h3></div></div>
-      <div className="nf-dose"><label>Last night's sleep (hours)<input type="number" min="0" max="24" step="0.5" value={sleep} onChange={e=>setSleep(e.target.value)} placeholder="e.g. 7.5"/></label><label>Sleep quality<select value={quality} onChange={e=>setQuality(e.target.value)}><option value="unknown">Not rated</option><option value="poor">Poor</option><option value="average">Average</option><option value="good">Good</option></select></label></div>
-      <button className="nf-save" onClick={saveSleep}>Save sleep check-in</button>
-      <p className="nf-note">Manual entry only. NeuroFuel does not read health sensors or infer sleep quality.</p>
+      <SleepTracker day={dayKey(Date.now())} />
+      <p className="nf-note">Manual 24-hour entries (00:00–23:59). Sleep crossing midnight is calculated automatically. Log naps with “Add more sleep”.</p>
     </section>
 
     <section className="card nf-settings">

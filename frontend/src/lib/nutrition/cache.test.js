@@ -12,14 +12,14 @@ describe('search cache', () => {
   it('normalises queries so case and spacing hit the same record', () => {
     expect(normQuery('  Peanut   BUTTER ')).toBe('peanut butter')
   })
-  it('returns fresh results for a day, then stale (still usable offline) until 30 days', async () => {
+  it('returns fresh results for a day, then stale (still usable offline) until 2 days', async () => {
     const kv = memory(), t0 = 1e12
     await putSearch('Peanut Butter', [food('Crunchy PB')], t0, kv)
     const a = await getSearch('peanut butter', t0 + 2 * H, kv)
     expect(a.fresh).toBe(true); expect(a.items[0].n).toBe('Crunchy PB'); expect(a.items[0].hay).toBe('crunchy pb')
-    const b = await getSearch('peanut butter', t0 + 3 * D, kv)
+    const b = await getSearch('peanut butter', t0 + 36 * H, kv)
     expect(b.fresh).toBe(false); expect(b.items).toHaveLength(1)
-    expect(await getSearch('peanut butter', t0 + 31 * D, kv)).toBeNull()
+    expect(await getSearch('peanut butter', t0 + 3 * D, kv)).toBeNull()
   })
   it('stores a lean copy: no search text field, rounded numbers', async () => {
     const kv = memory()
@@ -42,12 +42,12 @@ describe('search cache', () => {
 })
 
 describe('product cache', () => {
-  it('remembers a found product for a long time', async () => {
+  it('remembers a found product for 2 days then auto-clears', async () => {
     const kv = memory()
     await putProduct('8901', food('Biscuit'), 0, kv)
-    const r = await getProduct('8901', 100 * D, kv)
+    const r = await getProduct('8901', 36 * H, kv)
     expect(r.found).toBe(true); expect(r.food.n).toBe('Biscuit')
-    expect(await getProduct('8901', 200 * D, kv)).toBeNull()
+    expect(await getProduct('8901', 3 * D, kv)).toBeNull()
   })
   it('remembers "not found" for only a day', async () => {
     const kv = memory()
@@ -58,15 +58,16 @@ describe('product cache', () => {
   it('counts and clears', async () => {
     const kv = memory()
     await putSearch('a', [food('A')], 1, kv); await putProduct('1', food('B'), 1, kv); await putProduct('2', null, 1, kv)
-    expect(await cacheStats(kv)).toEqual({ searches: 1, products: 2 })
+    const stats = await cacheStats(kv)
+    expect(stats.searches).toBe(1); expect(stats.products).toBe(2); expect(stats.bytes).toBeGreaterThan(0)
     await clearCache(kv)
-    expect(await cacheStats(kv)).toEqual({ searches: 0, products: 0 })
+    expect(await cacheStats(kv)).toEqual({ searches: 0, products: 0, bytes: 0 })
   })
   it('never throws when storage fails', async () => {
     const bad = { get: async () => { throw new Error('x') }, put: async () => { throw new Error('x') }, del: async () => {}, keys: async () => { throw new Error('x') }, clear: async () => { throw new Error('x') } }
     expect(await getSearch('a', 1, bad)).toBeNull(); expect(await getProduct('1', 1, bad)).toBeNull()
     await putSearch('a', [], 1, bad); await putProduct('1', null, 1, bad); await clearCache(bad)
-    expect(await cacheStats(bad)).toEqual({ searches: 0, products: 0 })
+    expect(await cacheStats(bad)).toEqual({ searches: 0, products: 0, bytes: 0 })
   })
-  it('exposes its time limits', () => { expect(TTL.searchFresh).toBe(24 * H); expect(TTL.miss).toBe(D) })
+  it('exposes its time limits', () => { expect(TTL.searchFresh).toBe(24 * H); expect(TTL.searchKeep).toBe(2 * D); expect(TTL.product).toBe(2 * D); expect(TTL.miss).toBe(D) })
 })

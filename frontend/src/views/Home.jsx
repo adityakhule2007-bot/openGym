@@ -18,6 +18,7 @@ import { glyphOf } from '../lib/glyphs.js'
 import { dayNoteOf } from '../lib/day-notes.js'
 import { weighInAt } from '../lib/bodyweight.js'
 import WeightRate from '../components/WeightRate.jsx'
+import DailyBrief from '../components/DailyBrief.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
@@ -192,6 +193,8 @@ export default function Home() {
         <div style={{ height: 8 }} /><Button onClick={() => nav('/plan')}>{t('Build my own plan')}</Button>
       </div>
     )}
+
+    <DailyBrief />
 
     <div className="card tappable" style={{ cursor: 'pointer' }} {...tappable(() => nav('/nutrition'))}>
       <div className="row between"><div><b>{t('Nutrition')}</b><div className="small muted">{t('Meals, macros, water and fuel tips')}</div></div><Icon name="chevronRight" /></div>

@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
-import BodyMap from '../components/BodyMap.jsx'
+import InteractiveMuscleMap from '../components/InteractiveMuscleMap.jsx'
 import { fatigueOf } from '../lib/recovery.js'
 import { fatigueStateOf, fatigueRecoveryMs, fmtRecoveryIn } from '../lib/recovery-view.js'
 import { MUSCLE_NAME } from '../lib/muscles.js'
 import { t } from '../lib/i18n.js'
-import { fuelFromFatigue, FATIGUE_LEVELS } from '../lib/nutrition/fuel.js'
+import { fuelFromFatigue } from '../lib/nutrition/fuel.js'
 
 const STATE = { ready: 'Ready', recovering: 'Recovering', fatigued: 'Fatigued' }
 const LEVEL = { high: 'High', moderate: 'Moderate', low: 'Low' }
@@ -21,10 +21,9 @@ export default function NutritionFuel({ S, bodyKg, carbsToday, carbGoal, onAdd }
 
   return <>
     <div className="card ng-anatomy">
-      <div className="ng-cardhd"><b>Muscle fatigue</b><small>from your openGym training</small></div>
-      <BodyMap className="hm-fatigue" load={fatigue} thresholds={FATIGUE_LEVELS} body={S.body} />
+      <div className="ng-cardhd"><b>Muscle fatigue</b><small>tap any muscle to zoom</small></div>
+      <InteractiveMuscleMap S={S} bodyKg={bodyKg} body={S.body} />
       <div className="ng-fstate"><small>Fatigue state</small><b>{none ? 'No training yet' : LEVEL[plan.level]}{!none && plan.level !== 'low' ? ` (${plan.region})` : ''}</b></div>
-      <div className="ng-flegend"><span><i className="f4" />Fatigued</span><span><i className="f2" />Recovering</span><span><i className="f0" />Ready</span></div>
     </div>
 
     <div className={'card ng-refeed ' + (plan.carbsAdd ? 'on' : '')}>

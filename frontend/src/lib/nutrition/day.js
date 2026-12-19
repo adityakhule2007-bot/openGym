@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useStore } from '../../store/useStore.js'
 import { effectiveRoutines } from '../history.js'
 import { todayISO } from '../format.js'
-import { useNutrition } from './store.js'
+import { useNutrition, targetForDay } from './store.js'
 import { dayKey, dayTotals, coachTips } from './engine.js'
 import { daysUntil, meetPlan } from './meet.js'
 
@@ -18,8 +18,10 @@ export function useDay(day) {
   const entries = useNutrition(s => s.entries)
   const water = useNutrition(s => s.water)
   const goals = useNutrition(s => s.goals)
+  const goalHistory = useNutrition(s => s.goalHistory)
   const meet = useNutrition(s => s.meet)
   const isToday = day === todayISO()
+  const dayGoals = useMemo(() => (isToday ? goals : targetForDay(goalHistory, day, goals)), [isToday, goalHistory, day, goals])
   const unit = S.unit === 'lb' ? 'lb' : 'kg'
   const bodyKg = bodyKgOf(S)
 
@@ -32,9 +34,9 @@ export function useDay(day) {
   const trainingDay = trained || hasPlan
 
   const daysTo = meet ? daysUntil(meet.date, day) : null
-  const plan = useMemo(() => (meet && daysTo >= -1 && daysTo <= 14 ? meetPlan({ days: daysTo, bodyKg, goals, level: meet.level, firstLift: meet.first }) : null), [meet, daysTo, bodyKg, goals])
+  const plan = useMemo(() => (meet && daysTo >= -1 && daysTo <= 14 ? meetPlan({ days: daysTo, bodyKg, goals: dayGoals, level: meet.level, firstLift: meet.first }) : null), [meet, daysTo, bodyKg, dayGoals])
   const using = !!(plan && meet.use && plan.days >= 0 && plan.targets.changed)
-  const eg = useMemo(() => (using ? { ...goals, kcal: plan.targets.kcal, p: plan.targets.p, c: plan.targets.c, f: plan.targets.f } : goals), [using, plan, goals])
+  const eg = useMemo(() => (using ? { ...dayGoals, kcal: plan.targets.kcal, p: plan.targets.p, c: plan.targets.c, f: plan.targets.f } : dayGoals), [using, plan, dayGoals])
   const tips = useMemo(() => (isToday ? coachTips({ entries: dayEntries, waterMl: dayWater, goals: eg, workouts: S.workouts, unit, bodyKg, plannedToday }) : []),
     [isToday, dayEntries, dayWater, eg, S.workouts, unit, bodyKg, plannedToday])
 
