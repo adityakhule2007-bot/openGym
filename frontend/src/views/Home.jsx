@@ -19,6 +19,8 @@ import { dayNoteOf } from '../lib/day-notes.js'
 import { weighInAt } from '../lib/bodyweight.js'
 import WeightRate from '../components/WeightRate.jsx'
 import DailyBrief from '../components/DailyBrief.jsx'
+import { useNutrition } from '../lib/nutrition/store.js'
+import { dayKey, dayTotals, IDX } from '../lib/nutrition/engine.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
@@ -44,6 +46,9 @@ export default function Home() {
   const bw = lastBW(S)
   const prevBW = S.bodyweight.length > 1 ? S.bodyweight[S.bodyweight.length - 2] : null
   const delta = bw && prevBW ? bw.w - prevBW.w : null
+  const nEntries = useNutrition(s => s.entries)
+  const nGoals = useNutrition(s => s.goals)
+  const todayTot = dayTotals(nEntries.filter(e => dayKey(e.at) === todayISO()))
 
   const ws = weekStartOf(S)
   // The first day of the shown week. Named for the role, not for Monday — which day that is
@@ -165,22 +170,25 @@ export default function Home() {
       <SeasonDeco spot="home-hero" />
     </div>
 
-    {/* Jump to the gym check-in cards (QR membership codes). Shown here as a quick tap on
-        arrival at the gym; folds away per user via the "Gym check-in" switch in Settings. */}
-    {S.checkIn !== false && (
-      <div className="card tappable" style={{ cursor: 'pointer' }} {...tappable(() => nav('/checkin'))}>
-        <div className="row between">
-          <div className="row" style={{ gap: 9 }}>
-            <span className="lrow-i" style={{ background: 'var(--blue)' }}><Icon name="qr" /></span>
-            <div>
-              <div className="lbl2">{t('At the gym')}</div>
-              <div className="ttl">{t('Check in')}</div>
-            </div>
+    {/* Nutrition entry card replaces "At the gym" check-in (P1.5), followed directly by Daily Brief */}
+    <div className="card tappable og-home-nut" style={{ cursor: 'pointer' }} {...tappable(() => nav('/nutrition'))}>
+      <div className="row between" style={{ marginBottom: 8 }}>
+        <div>
+          <div className="lbl2">{t('Nutrition')}</div>
+          <div className="ttl" style={{ fontSize: 19, fontVariantNumeric: 'tabular-nums' }}>
+            {Math.round(todayTot[IDX.k])} <span className="muted" style={{ fontSize: 13, fontWeight: 500 }}>/ {Math.round(nGoals.kcal || 2400)} kcal</span>
           </div>
-          <Icon name="chevronRight" className="chev" />
         </div>
+        <Icon name="chevronRight" className="chev" />
       </div>
-    )}
+      <div className="og-home-macros">
+        <span className="mp"><b>P</b> {Math.round(todayTot[IDX.p])}/{Math.round(nGoals.p || 150)}g</span>
+        <span className="mc"><b>C</b> {Math.round(todayTot[IDX.c])}/{Math.round(nGoals.c || 280)}g</span>
+        <span className="mf"><b>F</b> {Math.round(todayTot[IDX.f])}/{Math.round(nGoals.f || 70)}g</span>
+      </div>
+    </div>
+
+    <DailyBrief />
 
     {!S.routines.length && !S.active && (
       <div className="card">
@@ -193,12 +201,6 @@ export default function Home() {
         <div style={{ height: 8 }} /><Button onClick={() => nav('/plan')}>{t('Build my own plan')}</Button>
       </div>
     )}
-
-    <DailyBrief />
-
-    <div className="card tappable" style={{ cursor: 'pointer' }} {...tappable(() => nav('/nutrition'))}>
-      <div className="row between"><div><b>{t('Nutrition')}</b><div className="small muted">{t('Meals, macros, water and fuel tips')}</div></div><Icon name="chevronRight" /></div>
-    </div>
 
     {S.showWeightCard !== false && <div className="card">
       <div className="row between bw-head" style={{ marginBottom: 6 }}>

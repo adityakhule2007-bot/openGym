@@ -33,6 +33,8 @@ import { anchorsByWorkout, resolveSetRir } from '../lib/recovery.js'
 import { Button, Segmented, SelectRow } from '../components/ui.jsx'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { isWarmupRow } from '../lib/workout-model.js'
+import { useTabSwipe } from '../lib/use-tab-swipe.js'
+import { hapticTab } from '../lib/haptics-v2.js'
 
 // Set 1 to 5 on the per-set chart — system colours, so each line keeps its hue in dark mode.
 const SET_COLORS = ['var(--blue)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--pink)']
@@ -274,8 +276,9 @@ function MuscleBalance({ S }) {
     {completionSummary}
   </>
 
-  return <div className="card">
-    <Segmented className="seg-range" value={view} onChange={setView}
+  const statsSwipe = useTabSwipe(['balance', 'fatigue', 'strength'], view, next => { hapticTab(); setView(next) })
+  return <div className="card" {...statsSwipe.handlers}>
+    <Segmented className="seg-range" value={view} onChange={next => { hapticTab(); setView(next) }}
       options={[{ value: 'balance', label: t('Muscle balance') }, { value: 'fatigue', label: t('Fatigue') }, { value: 'strength', label: t('Strength') }]} />
     {view === 'balance' ? <>
       <div className="row between" style={{ marginBottom: 8 }}>

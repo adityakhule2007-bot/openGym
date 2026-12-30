@@ -84,15 +84,15 @@ function Bars({ days, series, goalLine, unit }) {
 }
 
 const MACRO = [
-  { key: 'p', a: '#64d2ff', b: '#0a84ff', label: 'Protein' },
-  { key: 'c', a: '#ffd479', b: '#ff9f0a', label: 'Carbs' },
-  { key: 'f', a: '#e8b4ff', b: '#bf5af2', label: 'Fat' },
+  { key: 'p', a: '#FF9494', b: '#FF6B6B', label: 'P · Protein' },
+  { key: 'c', a: '#7DD3FC', b: '#38BDF8', label: 'C · Carbs' },
+  { key: 'f', a: '#FDE68A', b: '#FBBF24', label: 'F · Fats' },
 ]
 const TREND_METRICS = [
-  { key: 'k', targetKey: 'kcal', label: 'Calories', unit: ' kcal', color: 'var(--acc)', colorEnd: 'var(--acc)' },
-  { key: 'p', targetKey: 'p', label: 'Protein', unit: ' g', color: '#0a84ff', colorEnd: '#64d2ff' },
-  { key: 'c', targetKey: 'c', label: 'Carbs', unit: ' g', color: '#ff9f0a', colorEnd: '#ffd479' },
-  { key: 'f', targetKey: 'f', label: 'Fat', unit: ' g', color: '#bf5af2', colorEnd: '#e8b4ff' },
+  { key: 'k', targetKey: 'kcal', label: 'Calories', unit: ' kcal', color: 'var(--label)', colorEnd: 'var(--label-2)' },
+  { key: 'p', targetKey: 'p', label: 'P · Protein', unit: ' g', color: '#FF6B6B', colorEnd: '#FF9494' },
+  { key: 'c', targetKey: 'c', label: 'C · Carbs', unit: ' g', color: '#38BDF8', colorEnd: '#7DD3FC' },
+  { key: 'f', targetKey: 'f', label: 'F · Fats', unit: ' g', color: '#FBBF24', colorEnd: '#FDE68A' },
 ]
 const WATER = [{ key: 'w', a: '#8be9ff', b: '#30b0ff' }]
 const RANGES = [7, 30, 90]

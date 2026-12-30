@@ -1,6 +1,6 @@
 /* Nutrition screen. Built on openGym tokens (--acc, --label, --surface ...), so light/dark and the accent colour carry over.
    html[data-glass] (glass.css) adds the liquid-glass surfaces; without it these are clean flat cards. */
-.ng { --ng-track: rgba(255,255,255,.1); --ng-p1: #0a84ff; --ng-p2: #64d2ff; --ng-c1: #ff9f0a; --ng-c2: #ffd479; --ng-f1: #bf5af2; --ng-f2: #e8b4ff; padding-bottom: 120px }
+.ng { --ng-track: rgba(255,255,255,.1); --ng-p1: #FF6B6B; --ng-p2: #FF9494; --ng-c1: #38BDF8; --ng-c2: #7DD3FC; --ng-f1: #FBBF24; --ng-f2: #FDE68A; padding-bottom: calc(184px + var(--sab)) }
 :root[data-theme="light"] .ng { --ng-track: rgba(0,0,0,.07) }
 .ng b, .ng i, .ng em { font-style: normal }
 .ng .hdr h1 { letter-spacing: -.02em }
@@ -31,7 +31,8 @@
 .ng-ringbox { position:relative; width:min(100%, 264px); aspect-ratio:1 }
 .ng-ringbox svg { width:100%; height:100%; overflow:visible }
 .ng-track { stroke:var(--ng-track) }
-.ng-kring { stroke:var(--acc); transition:stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1) }
+.ng-kring { stroke: #FFFFFF; transition:stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1) }
+:root[data-theme="light"] .ng-kring { stroke: #18181B }
 .ng-arc { transition:stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1); filter:drop-shadow(0 0 5px var(--c)) }
 .ng-arc.lap { filter:drop-shadow(-2px 0 4px rgba(0,0,0,.55)) drop-shadow(0 0 5px var(--c)) }
 .ng-ringtxt { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none }
@@ -76,7 +77,7 @@
 .ng-bar-top { display:flex; justify-content:space-between; gap:8px; font-size:13.5px; margin-bottom:5px }
 .ng-bar-top b { font-weight:600 } .ng-bar-top b i { color:var(--label-2); font-weight:500 }
 
-.ng-fab { position:fixed; right:18px; bottom:calc(88px + var(--sab)); width:58px; height:58px; border-radius:50%; border:0; background:var(--acc); color:var(--on-acc); display:grid; place-items:center; box-shadow:0 10px 28px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.4); z-index:20 }
+.ng-fab { position:fixed; right:18px; bottom:calc(108px + var(--sab)); width:56px; height:56px; border-radius:50%; border:1px solid rgba(255,255,255,.28); background:var(--acc); color:var(--on-acc); display:grid; place-items:center; box-shadow:0 10px 28px rgba(0,0,0,.44); z-index:20 }
 .ng-fab svg { width:26px; height:26px }
 
 /* sheet */
@@ -255,15 +256,20 @@ html[data-ng-motion="0"] .ng *, html[data-ng-motion="0"] .ng-sheet, html[data-ng
 .ng-rail::-webkit-scrollbar { display: none }
 .ng-rail button { flex: 0 0 auto; padding: 8px 14px; white-space: nowrap; scroll-snap-align: center }
 
-/* Tips stack: cards share one grid cell; --d is the depth (0 = top). Depth 3+ is invisible. */
-.ng-stack { display: grid; padding-bottom: calc(var(--n, 1) * 12px) }
-.ng-stack .ng-tip { grid-area: 1 / 1; align-self: start; position: relative; z-index: calc(10 - var(--d)); transform-origin: 50% 100%;
-  transform: translateY(calc(var(--d) * 12px)) scale(calc(1 - var(--d) * .05)); opacity: calc(1 - var(--d) * .3);
-  transition: transform .32s cubic-bezier(.23, 1, .32, 1), opacity .32s cubic-bezier(.23, 1, .32, 1) }
-.ng-stack .ng-tip[style*="--d: 0"] { cursor: pointer }
-.ng-stack .ng-tip[style*="--d: 0"]:active { transform: scale(.98) }
+/* Tips stack: top card fully opaque and legible; cards behind sit cleanly beneath with accent & text hidden */
+.ng-stack { display: grid; padding-bottom: calc((var(--n, 1) - 1) * 10px) }
+.ng-stack .ng-tip { grid-area: 1 / 1; align-self: start; position: relative; z-index: calc(10 - var(--d)); transform-origin: 50% 0%;
+  transform: translateY(calc(var(--d) * 10px)) scale(calc(1 - var(--d) * .035));
+  background: var(--bg-el);
+  border: 1px solid var(--sep);
+  transition: transform .32s cubic-bezier(.23, 1, .32, 1), opacity .28s cubic-bezier(.23, 1, .32, 1) }
+.ng-stack .ng-tip[style*="--d: 0"] { cursor: pointer; opacity: 1 }
+.ng-stack .ng-tip[style*="--d: 0"]:active { transform: scale(.985) }
+.ng-stack .ng-tip[style*="--d: 1"] { opacity: .88 }
+.ng-stack .ng-tip[style*="--d: 2"] { opacity: .55 }
 .ng-stack .ng-tip[style*="--d: 3"] { opacity: 0; pointer-events: none }
-.ng-stack .ng-tip:not([style*="--d: 0"]) > div { opacity: .0; transition: opacity .2s }
+.ng-stack .ng-tip:not([style*="--d: 0"]) > div,
+.ng-stack .ng-tip:not([style*="--d: 0"]) > i { opacity: 0; pointer-events: none }
 .ng-stackbar { display: flex; justify-content: space-between }
 @media (prefers-reduced-motion: reduce) { .ng-stack .ng-tip { transition: none } }
 html[data-ng-motion="0"] .ng-stack .ng-tip { transition: none }

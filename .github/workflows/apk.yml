@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [main, nutrition-latest, "v0/**", "feat/**"]
+    branches: [main, nutrition-latest, "v0/**", "feat/**", "polish/**"]
   workflow_dispatch:
 jobs:
   apk:
@@ -40,14 +40,16 @@ jobs:
       # Publish a dedicated preview release on feat/** branches so testers get a direct APK download link
       # without overwriting apk-latest (main) or apk-preview.
       - name: Publish preview APK release
-        if: startsWith(github.ref, 'refs/heads/feat/')
+        if: startsWith(github.ref, 'refs/heads/feat/') || startsWith(github.ref, 'refs/heads/polish/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp frontend/android/app/build/outputs/apk/sideload/debug/*.apk openGym-macro-glass-preview.apk
-          gh release delete apk-macro-glass-preview --yes --cleanup-tag || true
-          gh release create apk-macro-glass-preview openGym-macro-glass-preview.apk \
+          TAG="apk-macro-glass-preview"
+          if [[ "$GITHUB_REF_NAME" == polish/* ]]; then TAG="apk-liquid-glass-v2"; fi
+          cp frontend/android/app/build/outputs/apk/sideload/debug/*.apk openGym-preview.apk
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" openGym-preview.apk \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "Macro Glass Preview APK (${GITHUB_SHA::9})" \
+            --title "Preview APK (${GITHUB_REF_NAME} @ ${GITHUB_SHA::9})" \
             --notes "Debug build of branch ${GITHUB_REF_NAME} at ${GITHUB_SHA::9}. Sideload only: allow installs from unknown sources, then open the file."

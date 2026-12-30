@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildDailyBrief } from './daily-brief.js'
+import { buildDailyBrief, parseGoalsImport, mergeImportedPlans, POWERLIFTING_TEMPLATE } from './daily-brief.js'
 import { atOf, entryFromMacros } from './nutrition/engine.js'
 
 describe('Daily Brief', () => {
@@ -25,5 +25,18 @@ describe('Daily Brief', () => {
     const brief = buildDailyBrief({ S: { routines: [], week: {}, dayPlan: {}, workouts: [] }, today, checked: { recovery: true, water: true } })
     expect(brief.tasks.find(t => t.id === 'recovery').done).toBe(true)
     expect(brief.tasks.find(t => t.id === 'water').done).toBe(true)
+  })
+  it('parses valid powerlifting JSON template and rejects invalid items clearly', () => {
+    const parsed = parseGoalsImport(POWERLIFTING_TEMPLATE)
+    expect(parsed.ok).toBe(true)
+    expect(parsed.count).toBe(3)
+    expect(parsed.dates).toEqual(['2026-12-27', '2026-12-28'])
+    const bad = parseGoalsImport('[{"date":"bad","lift":"Squat"}]')
+    expect(bad.ok).toBe(false)
+    expect(bad.error).toMatch(/YYYY-MM-DD/)
+    const mergedAdd = mergeImportedPlans({ '2026-12-27': [{ id: 'old', lift: 'Old' }] }, parsed.byDate, 'add')
+    expect(mergedAdd['2026-12-27']).toHaveLength(3)
+    const mergedReplace = mergeImportedPlans({ '2026-12-27': [{ id: 'old', lift: 'Old' }] }, parsed.byDate, 'replace')
+    expect(mergedReplace['2026-12-27']).toHaveLength(2)
   })
 })

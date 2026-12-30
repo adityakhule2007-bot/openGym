@@ -3,12 +3,19 @@ import { useLook, setLook } from '../lib/look.js'
 import { loadWallpaper, saveWallpaper, clearWallpaper, subscribeWallpaper } from '../lib/wallpaper.js'
 import { fmtBytes } from '../lib/storage-usage.js'
 import { tap, ok, warn } from '../lib/nutrition/haptics.js'
+import { hapticTap, hapticGoalTick } from '../lib/haptics-v2.js'
+import GlassLabCard from './GlassLabCard.jsx'
 
-const WP_MODES = [
-  ['wave', 'Silk wave'],
-  ['droplets', 'SDF droplets'],
-  ['custom', 'Custom'],
-  ['none', 'Off'],
+// Wide layered ribbons + smooth SDF droplets + 4 pure-black AMOLED options + custom wallpaper.
+const WP_PRESETS = [
+  { id: 'wave', label: 'Silk ribbons', bg: 'linear-gradient(135deg, #071633, #173a7a 52%, #091326)' },
+  { id: 'droplets', label: 'Droplets', bg: 'radial-gradient(circle at 35% 40%, #1c3a6e, #000 68%)' },
+  { id: 'aurora', label: 'Deep aurora', bg: 'linear-gradient(155deg, #000 20%, #0d4b61 55%, #3c1e6e 90%)' },
+  { id: 'ember', label: 'Ember', bg: 'radial-gradient(circle at 30% 80%, #8a2c0b, #360c14 48%, #000 85%)' },
+  { id: 'emerald', label: 'Emerald', bg: 'radial-gradient(circle at 70% 30%, #0b5d40, #052e3a 50%, #000 85%)' },
+  { id: 'metal', label: 'Liquid metal', bg: 'linear-gradient(135deg, #000 10%, #2b3547 50%, #06080d 90%)' },
+  { id: 'custom', label: 'Custom', bg: 'linear-gradient(135deg, #1e1e26, #2f3344)' },
+  { id: 'none', label: 'Off', bg: '#000' },
 ]
 
 const TIERS = [
@@ -18,8 +25,6 @@ const TIERS = [
   ['off', 'Off'],
 ]
 
-// Settings picker for live backgrounds, custom wallpapers (picture/GIF/video with preview & reset),
-// Liquid Glass performance tier, and optional chromatic aberration.
 export default function WallpaperPicker() {
   const look = useLook()
   const inputRef = useRef(null)
@@ -61,21 +66,22 @@ export default function WallpaperPicker() {
     setWp(null)
     setLook({ wallpaper: 'wave', wave: true })
     setErr('')
-    setNote('Reset to default silk wave background.')
+    setNote('Reset to default silk ribbons.')
   }
 
   return <div className="og-wp-picker">
-    <div className="ng-sec first">Live background & wallpaper</div>
-    <div className="ng-seg" role="radiogroup" aria-label="Background mode">
-      {WP_MODES.map(([id, label]) => (
+    <div className="ng-sec first">Live background & AMOLED scenes</div>
+    <div className="og-wp-grid" role="radiogroup" aria-label="Background preset">
+      {WP_PRESETS.map(pr => (
         <button
-          key={id}
+          key={pr.id}
           role="radio"
-          aria-checked={look.wallpaper === id}
-          className={look.wallpaper === id ? 'on' : ''}
-          onClick={() => { tap(); setLook({ wallpaper: id, wave: id !== 'none' }) }}
+          aria-checked={look.wallpaper === pr.id}
+          className={'og-wp-tile' + (look.wallpaper === pr.id ? ' on' : '')}
+          onClick={() => { tap(); setLook({ wallpaper: pr.id, wave: pr.id !== 'none' }) }}
         >
-          {label}
+          <span className="og-wp-swatch" style={{ background: pr.bg }} />
+          <small>{pr.label}</small>
         </button>
       ))}
     </div>
@@ -96,7 +102,7 @@ export default function WallpaperPicker() {
           {wp && <button className="ng-btn ghost" onClick={reset}>Reset</button>}
         </div>
         <input ref={inputRef} type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden onChange={onFile} />
-        <p className="ng-muted">Images are downscaled and compressed automatically. Videos pause when the app is backgrounded.</p>
+        <p className="ng-muted">Images are downscaled and compressed automatically. Videos pause when the app is hidden.</p>
       </div>
     )}
 
@@ -125,15 +131,30 @@ export default function WallpaperPicker() {
       ))}
     </div>
 
-    <label className="ng-toggle">
-      <input
-        type="checkbox"
-        checked={look.chromatic}
-        disabled={look.tier === 'off' || !look.glass}
-        onChange={e => { setLook({ chromatic: e.target.checked }); tap() }}
-      />
-      Chromatic aberration on glass edges
-    </label>
+    {look.glass && look.tier !== 'off' && <GlassLabCard />}
+
+    <div className="ng-sec" style={{ marginTop: 14 }}>Animations</div>
+    <div className="ng-seg" role="radiogroup" aria-label="Animations">
+      {[['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']].map(([id, label]) => (
+        <button key={id} role="radio" aria-checked={look.animMode === id} className={look.animMode === id ? 'on' : ''}
+          onClick={() => { hapticTap(); setLook({ animMode: id }) }}>
+          {label}
+        </button>
+      ))}
+    </div>
+    <div key={look.animMode} className={'og-anim-preview mode-' + look.animMode} aria-hidden="true">
+      <i /><i /><i />
+    </div>
+
+    <div className="ng-sec" style={{ marginTop: 14 }}>Haptics</div>
+    <div className="ng-seg" role="radiogroup" aria-label="Haptics strength">
+      {[['off', 'Off'], ['light', 'Light'], ['medium', 'Medium'], ['strong', 'Strong']].map(([id, label]) => (
+        <button key={id} role="radio" aria-checked={look.hapticStrength === id} className={look.hapticStrength === id ? 'on' : ''}
+          onClick={() => { setLook({ hapticStrength: id }); if (id !== 'off') hapticGoalTick() }}>
+          {label}
+        </button>
+      ))}
+    </div>
 
     {err && <p className="ng-err" style={{ margin: '6px 0 0' }}>{err}</p>}
     {note && <p className="small" style={{ color: 'var(--teal, var(--green))', margin: '6px 0 0' }}>{note}</p>}

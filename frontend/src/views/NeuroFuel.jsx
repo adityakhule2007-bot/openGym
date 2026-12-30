@@ -44,9 +44,7 @@ export default function NeuroFuel({ S, entries, goals, bodyKg, plannedToday }) {
       <p className="nf-note">Only days with food entries are included. A day without a saved workout is treated as a rest/unlogged-training day, so confirm your schedule and log meals consistently before drawing conclusions.</p>
     </section>
 
-    <section className="nf-recs"><div className="nf-section-title"><div><small>YOUR DAILY BRIEF</small><h3>Copilot recommendations</h3></div><span>{analysis.recs.length} insights</span></div>
-      {analysis.recs.map(r=><article className={'nf-rec '+r.level} key={r.id}><div className="nf-rec-title"><i/ ><b>{r.title}</b></div><p>{r.text}</p><small>{r.reason}</small></article>)}
-    </section>
+    {/* Copilot recommendations removed per P1.5 */}
 
     <section className="card nf-caffeine">
       <div className="nf-heading"><div><small>STIMULANT TRACKER</small><h3>Caffeine planner</h3></div><span className="nf-pill">Logged {num(analysis.caffeineTotal)} mg today</span></div>

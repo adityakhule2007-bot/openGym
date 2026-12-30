@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useCountUp } from '../lib/nutrition/motion.js'
 
-// Apple-Activity-style concentric rings: one per macro, a hairline ring for calories outside them.
-// Past 100% a ring laps over itself with a soft shadow, like the Activity rings do.
+// Global macro colours (P2.9):
+//   Protein: #FF6B6B (coral)
+//   Carbs:   #38BDF8 (sky blue)
+//   Fats:    #FBBF24 (warm amber)
+//   Calorie ring: neutral white (#FFFFFF dark / #18181B light via CSS .ng-kring)
 const RINGS = [
-  { key: 'p', label: 'Protein', r: 96, a: '#0a84ff', b: '#64d2ff' },
-  { key: 'c', label: 'Carbs', r: 76, a: '#ff9f0a', b: '#ffd479' },
-  { key: 'f', label: 'Fat', r: 56, a: '#bf5af2', b: '#e8b4ff' },
+  { key: 'p', code: 'P', label: 'Protein', r: 96, a: '#FF6B6B', b: '#FF9494' },
+  { key: 'c', code: 'C', label: 'Carbs', r: 76, a: '#38BDF8', b: '#7DD3FC' },
+  { key: 'f', code: 'F', label: 'Fats', r: 56, a: '#FBBF24', b: '#FDE68A' },
 ]
 const SW = 16, CX = 120
 
@@ -52,8 +55,8 @@ export default function NutritionRings({ kcal, kcalGoal, macros }) {
       {RINGS.map(g => {
         const m = macros.find(x => x.key === g.key), rem = Math.round(m.goal - m.value)
         return <div key={g.key} className={'ng-lg' + (rem <= 0 ? ' done' : '')}>
-          <span className="ng-dot" style={{ background: `linear-gradient(135deg, ${g.a}, ${g.b})` }} />
-          <div><small>{g.label}{rem <= 0 && <u aria-label="goal reached"> ✓</u>}</small><b>{Math.round(m.value)}<i> / {m.goal} g</i></b><em>{rem >= 0 ? rem + ' g left' : -rem + ' g over'}</em></div>
+          <span className="ng-dot" style={{ background: g.a }} />
+          <div><small><strong style={{ color: g.a }}>{g.code}</strong> {g.label}{rem <= 0 && <u aria-label="goal reached"> ✓</u>}</small><b>{Math.round(m.value)}<i> / {m.goal} g</i></b><em>{rem >= 0 ? rem + ' g left' : -rem + ' g over'}</em></div>
         </div>
       })}
     </div>

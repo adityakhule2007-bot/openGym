@@ -11,6 +11,8 @@ import { copyEntries, missingMeals, makeTemplate, suggestTemplate, entriesFromTe
 import { orphanShots, dropPhoto } from '../lib/nutrition/photos.js'
 import StorageReadout from '../components/StorageReadout.jsx'
 import WallpaperPicker from '../components/WallpaperPicker.jsx'
+import { hapticTab, hapticStack, hapticSave, hapticTap } from '../lib/haptics-v2.js'
+import { useTabSwipe } from '../lib/use-tab-swipe.js'
 import { tap, ok, done, hapticsOn, setHaptics } from '../lib/nutrition/haptics.js'
 import { useNewIds, motionOn, applyMotion } from '../lib/nutrition/motion.js'
 import NutritionRings from './NutritionRings.jsx'
@@ -34,13 +36,18 @@ const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]
 const split = t => { const k = [t[IDX.p] * 4, t[IDX.c] * 4, t[IDX.f] * 9], s = k[0] + k[1] + k[2]; return s > 0 ? k.map(x => x / s * 100) : [0, 0, 0] }
 
 const TABS = [['today', 'Diary'], ['trends', 'Trends'], ['neuro', 'NeuroFuel'], ['fuel', 'Fuel'], ['micros', 'Nutrients'], ['meet', 'Fuel Meet']]
+const TAB_KEYS = TABS.map(([k]) => k)
 
-// One row of tabs that scrolls sideways on narrow phones; the open tab is kept in view so none is clipped.
-function TabRail({ tab, onPick }) {
+// One row of tabs that scrolls sideways on narrow phones; active pill tracks finger swipe offset.
+function TabRail({ tab, onPick, dragOffset = 0 }) {
   const rail = useRef(null)
   useEffect(() => { rail.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: motionOn() ? 'smooth' : 'auto' }) }, [tab])
-  return <div className="ng-seg ng-rail" ref={rail} role="tablist" aria-label="Nutrition sections">{TABS.map(([k, l]) =>
-    <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => onPick(k)}>{l}</button>)}</div>
+  return <div className="ng-seg ng-rail" ref={rail} role="tablist" aria-label="Nutrition sections" style={dragOffset ? { '--swipe-x': `${dragOffset * -0.25}px` } : undefined}>
+    {TABS.map(([k, l]) => (
+      <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => onPick(k)}
+        style={tab === k && dragOffset ? { transform: `translate3d(${dragOffset * -0.3}px, 0, 0)` } : undefined}>{l}</button>
+    ))}
+  </div>
 }
 
 export default function Nutrition() {
@@ -68,6 +75,14 @@ export default function Nutrition() {
   const [light, setLight] = useState(null)           // a photo record
   const [meetOpen, setMeetOpen] = useState(false)
   const { S, isToday, dayEntries, dayWater, tot, bodyKg, plannedToday, trainingDay, plan, using, eg, tips } = useDay(day)
+  const switchTab = (next, dir) => {
+    const curI = TAB_KEYS.indexOf(tab), nxtI = TAB_KEYS.indexOf(next)
+    if (dir !== undefined) swipe.setDirection(dir)
+    else if (curI >= 0 && nxtI >= 0) swipe.setDirection(nxtI >= curI ? 1 : -1)
+    hapticTab()
+    setTab(next)
+  }
+  const swipe = useTabSwipe(TAB_KEYS, tab, (next, dir) => { hapticTab(); setTab(next); swipe.setDirection(dir) })
 
   // Quick log: yesterday's meals that are not logged yet today, and a saved meal for this kind of day.
   const yesterday = addDays(day, -1)
@@ -80,7 +95,7 @@ export default function Nutrition() {
     const g = groups.find(x => x.l === l)
     g ? g.items.push(e) : groups.push({ l, items: [e] })
   }
-  const toggleMeal = l => { tap(); setExpandedMeals(prev => ({ ...prev, [l]: !prev[l] })) }
+  const toggleMeal = l => { hapticStack(); setExpandedMeals(prev => ({ ...prev, [l]: !prev[l] })) }
   const dayShots = shots.filter(s => dayKey(s.at) === day)
   const fresh = useNewIds(dayEntries.map(e => e.id))
   const dayRange = () => { const [y, m, d] = day.split('-').map(Number); return { from: new Date(y, m - 1, d).getTime(), to: new Date(y, m - 1, d + 1).getTime() } }
@@ -107,17 +122,18 @@ export default function Nutrition() {
   const doSave = (name, tag) => { saveTemplate(makeTemplate({ id: 't' + uid(), name, tag, entries: save.items })); setSave(null) }
   const removePhoto = s => { dropPhoto(s.id); removeShot(s.id); setLight(null); tap() }
 
-  return <div className="narrow ng">
+  return <div className="narrow ng" {...swipe.handlers}>
     <div className="hdr">
       <div><h1>Nutrition</h1><div className="sub">{new Date(atOf(day, '12:00')).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
       <div className="ng-row">
-        <button className={'iconbtn' + (tab === 'goals' ? ' on' : '')} onClick={() => { tap(); setTab(tab === 'goals' ? 'today' : 'goals') }} aria-label="Goals and theme"><Icon name="gear" /></button>
+        <button className={'iconbtn' + (tab === 'goals' ? ' on' : '')} onClick={() => { hapticTab(); setTab(tab === 'goals' ? 'today' : 'goals') }} aria-label="Goals and theme"><Icon name="gear" /></button>
         <button className="iconbtn" onClick={() => nav('/home')} aria-label="Home"><Icon name="house" /></button>
       </div>
     </div>
 
-    <TabRail tab={tab} onPick={k => { tap(); setTab(k) }} />
+    <TabRail tab={tab} onPick={k => switchTab(k)} dragOffset={swipe.dragOffset} />
 
+    <div key={tab} className={swipe.direction > 0 ? 'og-tab-panel dir-right' : swipe.direction < 0 ? 'og-tab-panel dir-left' : 'og-tab-panel'}>
     {tab === 'today' && <>
       <div className="ng-daynav">
         <button className="iconbtn" onClick={() => pickDay(addDays(day, -1))} aria-label="Previous day"><Icon name="chevronLeft" /></button>
@@ -125,75 +141,87 @@ export default function Nutrition() {
         <button className="iconbtn" disabled={isToday} onClick={() => pickDay(addDays(day, 1))} aria-label="Next day"><Icon name="chevronRight" /></button>
       </div>
 
+      {/* 1. Single clear calorie & macro summary (duplicate P/C/F line removed per P2.10) */}
       <div className="card ng-hero">
         <NutritionRings kcal={tot[0]} kcalGoal={eg.kcal}
           macros={[{ key: 'p', value: tot[IDX.p], goal: eg.p }, { key: 'c', value: tot[IDX.c], goal: eg.c }, { key: 'f', value: tot[IDX.f], goal: eg.f }]} />
         <div className="ng-heroft">
-          <span><b>{r0(tot[0])}</b> / {r0(eg.kcal)} kcal</span>
-          <span>P {r0(tot[IDX.p])}/{r0(eg.p)} · C {r0(tot[IDX.c])}/{r0(eg.c)} · F {r0(tot[IDX.f])}/{r0(eg.f)}{using ? ' (meet)' : ''}</span>
+          <span><b>{r0(tot[0])}</b> eaten</span>
+          <span><b>{r0(eg.kcal)}</b> {using ? 'meet-week ' : ''}goal</span>
         </div>
       </div>
 
       {plan && <MeetCard plan={plan} using={using} onOpen={() => setMeetOpen(true)} />}
 
-      <NutritionTips tips={tips} />
-
       {suggested && <div className="card ng-suggest">
         <div><small>{trainingDay ? 'Training day' : 'Rest day'} meal</small><b>{suggested.name}</b></div>
-        <button className="ng-chip" onClick={() => { addEntries(entriesFromTemplate(suggested, day, uid)); touchTemplate(suggested.id); ok() }}>Add</button>
+        <button className="ng-chip" onClick={() => { addEntries(entriesFromTemplate(suggested, day, uid)); touchTemplate(suggested.id); hapticSave() }}>Add</button>
       </div>}
 
       <div className="ng-quick">
         {missing.length > 0 && <button className="ng-chip" onClick={doSame}>↻ Same as yesterday · {missing.length}</button>}
-        <button className="ng-chip" onClick={() => { tap(); setSheet({ tab: 'meals' }) }}>Saved meals</button>
-        {dayEntries.length > 0 && <button className="ng-chip ghost" onClick={() => { tap(); setSave({ items: dayEntries, title: 'Save this day', name: trainingDay ? 'Training day' : 'Rest day', tag: trainingDay ? 'training' : 'rest' }) }}>Save day</button>}
+        <button className="ng-chip" onClick={() => { hapticTap(); setSheet({ tab: 'meals' }) }}>Saved meals</button>
+        {dayEntries.length > 0 && <button className="ng-chip ghost" onClick={() => { hapticTap(); setSave({ items: dayEntries, title: 'Save this day', name: trainingDay ? 'Training day' : 'Rest day', tag: trainingDay ? 'training' : 'rest' }) }}>Save day</button>}
       </div>
 
-      <div className="card ng-water">
-        <div className="ng-wtop"><div><small>Water</small><b>{(dayWater / 1000).toFixed(2)}<i> / {(goals.water / 1000).toFixed(1)} L</i></b></div>
-          <div className="ng-row"><button className="ng-chip" onClick={() => { tap(); addWater(250, waterAt()) }}>+250</button><button className="ng-chip" onClick={() => { tap(); addWater(500, waterAt()) }}>+500</button><button className="ng-chip ghost" onClick={() => { tap(); undoWater(dayRange()) }} aria-label="Undo last water">↶</button></div></div>
-        <div className="ng-track"><i className="w" style={{ width: Math.min(100, dayWater / goals.water * 100) + '%' }} /></div>
-      </div>
-
+      {/* 2. Meals (refined layered glass card per P2.11) */}
       {groups.map((g, gi) => {
         const t = dayTotals(g.items), sh = split(t), gs = dayShots.filter(s => mealLabel(s.at) === g.l)
         const isOpen = !!expandedMeals[g.l]
         const firstTime = hhmm(g.items[0].at)
-        return <div className={'card ng-meal' + (isOpen ? ' open' : ' collapsed')} key={g.l} style={{ '--i': gi }}>
+        return <div className={'card ng-meal og-meal-stack' + (isOpen ? ' open' : ' collapsed')} key={g.l} style={{ '--i': gi }}>
           <div className="ng-mealhd">
             <button className="ng-mealtoggle" onClick={() => toggleMeal(g.l)} aria-expanded={isOpen}>
               <b>{g.l}</b>
+              <small className="og-meal-time">{firstTime}</small>
               <Icon name={isOpen ? 'chevronUp' : 'chevronDown'} style={{ fontSize: 13 }} />
             </button>
             <div className="ng-row" style={{ gap: 6 }}>
-              <button className="iconbtn" style={{ width: 28, height: 28 }} onClick={() => { tap(); setEditGroup({ ids: g.items.map(x => x.id), name: g.l, time: firstTime }) }} aria-label={'Edit meal ' + g.l}><Icon name="pencil" /></button>
-              {isOpen && <span>{r0(t[0])} kcal</span>}
+              <span className="og-meal-kcal">{r0(t[0])} kcal</span>
+              <button className="iconbtn" style={{ width: 28, height: 28 }} onClick={() => { hapticTap(); setEditGroup({ ids: g.items.map(x => x.id), name: g.l, time: firstTime }) }} aria-label={'Edit meal ' + g.l}><Icon name="pencil" /></button>
             </div>
           </div>
-          {/* Collapsed meal view shows only Protein, Carbs and Fats totals; ingredient details stay tucked away. */}
-          <div className="ng-mmac" aria-label={`${g.l} macros`}>
-            <span className="mp"><i />Protein <b>{r0(t[IDX.p])} g</b></span><span className="mc"><i />Carbs <b>{r0(t[IDX.c])} g</b></span><span className="mf"><i />Fat <b>{r0(t[IDX.f])} g</b></span>
+          {/* Single-line macro summary in P/C/F colours (P2.11) */}
+          <div className="og-meal-line" aria-label={`${g.l} macros`}>
+            <span className="mp">P {r0(t[IDX.p])} g</span>
+            <span className="dot">·</span>
+            <span className="mc">C {r0(t[IDX.c])} g</span>
+            <span className="dot">·</span>
+            <span className="mf">F {r0(t[IDX.f])} g</span>
           </div>
-          {isOpen && <>
-            <div className="ng-mbar" aria-hidden="true"><i className="p" style={{ width: sh[0] + '%' }} /><i className="c" style={{ width: sh[1] + '%' }} /><i className="f" style={{ width: sh[2] + '%' }} /></div>
-            <PhotoStrip shots={gs} onOpen={setLight} />
-            {g.items.map(e => <div className={'ng-entry' + (fresh.has(e.id) ? ' new' : '')} key={e.id}>
-              <time>{hhmm(e.at)}</time>
-              <div><span>{e.name}</span><small>{e.desc} · {r0(e.v[1])}P {r0(e.v[2])}C {r0(e.v[3])}F</small></div>
-              <b>{r0(e.v[0])}</b>
-              <button className="iconbtn" onClick={() => { tap(); removeEntry(e.id) }} aria-label={'Remove ' + e.name}><Icon name="xmark" /></button>
-            </div>)}
-          </>}
+          <div className={'og-meal-expand' + (isOpen ? ' show' : '')}>
+            <div className="og-meal-expand-in">
+              <div className="ng-mbar" aria-hidden="true"><i className="p" style={{ width: sh[0] + '%' }} /><i className="c" style={{ width: sh[1] + '%' }} /><i className="f" style={{ width: sh[2] + '%' }} /></div>
+              <PhotoStrip shots={gs} onOpen={setLight} />
+              {g.items.map(e => <div className={'ng-entry' + (fresh.has(e.id) ? ' new' : '')} key={e.id}>
+                <time>{hhmm(e.at)}</time>
+                <div><span>{e.name}</span><small>{e.desc} · <b className="mp">{r0(e.v[1])}P</b> <b className="mc">{r0(e.v[2])}C</b> <b className="mf">{r0(e.v[3])}F</b></small></div>
+                <b>{r0(e.v[0])}</b>
+                <button className="iconbtn" onClick={() => { hapticTap(); removeEntry(e.id) }} aria-label={'Remove ' + e.name}><Icon name="xmark" /></button>
+              </div>)}
+            </div>
+          </div>
           <div className="ng-acts">
             <AddPhoto at={g.items[0].at} onAdded={addShot} />
-            <button className="ng-act" onClick={() => { tap(); setCopy({ items: g.items }) }}><Icon name="copy" /><span>Copy</span></button>
+            <button className="ng-act" onClick={() => { hapticTap(); setCopy({ items: g.items }) }}><Icon name="copy" /><span>Copy</span></button>
             <button className="ng-act" onClick={() => toggleMeal(g.l)}><Icon name={isOpen ? 'minimize' : 'layers'} /><span>{isOpen ? 'Stack ingredients' : `Ingredients (${g.items.length})`}</span></button>
-            <button className="ng-act" onClick={() => { tap(); setSave({ items: g.items, title: 'Save meal', name: g.l, tag: 'any' }) }}><Icon name="star" /><span>Save meal</span></button>
+            <button className="ng-act" onClick={() => { hapticTap(); setSave({ items: g.items, title: 'Save meal', name: g.l, tag: 'any' }) }}><Icon name="star" /><span>Save meal</span></button>
           </div>
         </div>
       })}
       {!groups.length && <div className="card ng-empty">Nothing logged for this day yet.<small>Tap + to add a meal{templates.length ? ', or use a saved meal above' : ''}.</small></div>}
-      <button className="ng-fab" onClick={() => { tap(); setSheet({ tab: 'search' }) }} aria-label="Add food"><Icon name="plus" /></button>
+
+      {/* 3. Water */}
+      <div className="card ng-water">
+        <div className="ng-wtop"><div><small>Water</small><b>{(dayWater / 1000).toFixed(2)}<i> / {(goals.water / 1000).toFixed(1)} L</i></b></div>
+          <div className="ng-row"><button className="ng-chip" onClick={() => { hapticTap(); addWater(250, waterAt()) }}>+250</button><button className="ng-chip" onClick={() => { hapticTap(); addWater(500, waterAt()) }}>+500</button><button className="ng-chip ghost" onClick={() => { hapticTap(); undoWater(dayRange()) }} aria-label="Undo last water">↶</button></div></div>
+        <div className="ng-track"><i className="w" style={{ width: Math.min(100, dayWater / goals.water * 100) + '%' }} /></div>
+      </div>
+
+      {/* 4. Coaching Tips */}
+      <NutritionTips tips={tips} />
+
+      <button className="ng-fab" onClick={() => { hapticTap(); setSheet({ tab: 'search' }) }} aria-label="Add food"><Icon name="plus" /></button>
     </>}
 
     {tab === 'neuro' && <NeuroFuel S={S} entries={entries} goals={eg} bodyKg={bodyKg} plannedToday={plannedToday} />}
@@ -244,6 +272,7 @@ export default function Nutrition() {
       <p className="ng-muted">Your nutrition diary, saved meals, meet date and foods stay on this phone. They are not part of openGym sync or its own backup, so use Diet backup above to keep a copy (meal photos are not included). Searching Open Food Facts or looking up a barcode sends only that search or barcode to openfoodfacts.org, and only when you ask.</p>
       <p className="ng-muted">Food data: Indian Food Composition Tables 2017 (ICMR-NIN); <a href="https://www.opennutrition.app" target="_blank" rel="noopener noreferrer">OpenNutrition</a>; © <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a> contributors (ODbL).</p>
     </>}
+    </div>
 
     {sheet && <FoodSheet day={day} startTab={sheet.tab} onClose={() => setSheet(null)} />}
     {copy && <CopySheet day={day} count={copy.items.length} onPick={doCopy} onClose={() => setCopy(null)} />}

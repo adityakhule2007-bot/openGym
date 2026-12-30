@@ -1,7 +1,7 @@
-/* Liquid Glass Visual System (Workstream 1) — ZERO CSS blur, ZERO backdrop-filter.
-   Built with SVG SDF rounded-rect refraction displacement (#lg-refract-*), Fresnel specular rim lighting,
-   directional caustic sheen, and optional RGB chromatic aberration (LiquidGlassDefs.jsx + lib/liquid-glass.js).
-   Covers every card, sheet, nav bar, button, chip, modal, and workout card / set row / timer. */
+/* Liquid Glass Visual System v2 (polish/liquid-glass-v2) — ZERO CSS blur, ZERO backdrop-filter.
+   Full tier renders BOTH background/wallpaper and per-pixel rounded-rect SDF refraction on ONE shared
+   full-screen WebGL canvas (components/LiquidGlassCanvas.jsx + lib/webgl-glass.js).
+   Lite tier provides clean CSS Fresnel sheen & surface fallback with zero inset edge lines. */
 
 /* Tints: three light colours behind the glass (rgb triplets) */
 html[data-glass="1"] { --g1: 10,132,255; --g2: 191,90,242; --g3: 255,55,95 }
@@ -13,54 +13,56 @@ html[data-glass-tint="forest"] { --g1: 48,209,88; --g2: 64,200,224; --g3: 255,21
 html[data-glass-tint="rose"] { --g1: 255,55,95; --g2: 191,90,242; --g3: 255,159,10 }
 html[data-glass-tint="graphite"] { --g1: 142,142,147; --g2: 99,99,102; --g3: 174,174,178 }
 
-html[data-glass="1"] {
-  background:
-    radial-gradient(72% 46% at 8% -5%, rgba(var(--g1),.36), transparent 68%),
-    radial-gradient(62% 46% at 100% 22%, rgba(var(--g2),.30), transparent 68%),
-    radial-gradient(72% 52% at 30% 105%, rgba(var(--g3),.25), transparent 68%),
-    radial-gradient(52% 36% at 90% 85%, var(--acc-soft), transparent 68%),
-    var(--bg);
-  background-attachment: fixed;
-  --surface: rgba(255,255,255,.075);
-  --surface-2: rgba(255,255,255,.13);
-  --surface-3: rgba(255,255,255,.11);
-  --bg-el: rgba(20,22,30,.92);
-  --sep: rgba(255,255,255,.16);
-  --glass-edge:
-    inset 0 1.2px 0 rgba(255,255,255,.46),
-    inset 0 -1px 0 rgba(255,255,255,.08),
-    inset 1px 0 0 rgba(255,255,255,.16),
-    inset -1px 0 0 rgba(255,255,255,.1),
-    0 18px 40px rgba(0,0,0,.38);
-  --glass-ca-edge:
-    inset 1.5px 0 0 rgba(255,110,120,.16),
-    inset -1.5px 0 0 rgba(100,200,255,.18);
-  --glass-rim: linear-gradient(140deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.04) 28%, rgba(255,255,255,0) 48%, rgba(255,255,255,.05) 100%);
+/* Single shared full-screen WebGL canvas */
+.lg-webgl-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+  display: block;
 }
 
+html[data-glass="1"] {
+  background: var(--bg);
+  --surface: rgba(20, 23, 32, 0.56);
+  --surface-2: rgba(30, 34, 46, 0.72);
+  --surface-3: rgba(255, 255, 255, 0.10);
+  --bg-el: rgba(14, 16, 24, 0.96);
+  --sep: rgba(255, 255, 255, 0.14);
+  /* Complete rounded shape edge — NO inset displacement lines! */
+  --glass-edge: 0 0 0 1px rgba(255,255,255,.11), 0 14px 34px rgba(0,0,0,.34);
+  --glass-btn-edge: 0 0 0 1px rgba(255,255,255,.16), 0 4px 14px rgba(0,0,0,.28);
+  --glass-rim: linear-gradient(155deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,.02) 32%, rgba(255,255,255,0) 60%);
+}
 html[data-glass="1"] body { background: transparent }
 
-html[data-glass="1"][data-theme="light"] {
-  background:
-    radial-gradient(72% 46% at 8% -5%, rgba(var(--g1),.28), transparent 68%),
-    radial-gradient(62% 46% at 100% 22%, rgba(var(--g2),.22), transparent 68%),
-    radial-gradient(72% 52% at 30% 105%, rgba(var(--g3),.18), transparent 68%),
-    var(--bg);
-  background-attachment: fixed;
-  --surface: rgba(255,255,255,.72);
-  --surface-2: rgba(255,255,255,.88);
-  --surface-3: rgba(255,255,255,.68);
-  --bg-el: rgba(248,250,255,.94);
-  --sep: rgba(60,60,67,.16);
-  --glass-edge:
-    inset 0 1.2px 0 rgba(255,255,255,.98),
-    inset 0 -1px 0 rgba(15,23,42,.06),
-    inset 1px 0 0 rgba(255,255,255,.7),
-    0 14px 32px rgba(24,32,68,.12);
-  --glass-rim: linear-gradient(140deg, rgba(255,255,255,.75) 0%, rgba(255,255,255,.15) 32%, rgba(255,255,255,0) 52%, rgba(255,255,255,.25) 100%);
+/* In Full WebGL mode, cards stay mostly transparent so the refracted WebGL glass beneath shines through cleanly! */
+html[data-glass="1"][data-glass-tier="full"][data-glass-scope="all"] .card,
+html[data-glass="1"][data-glass-tier="full"] .og-glass-lab-card {
+  background: rgba(16, 18, 26, 0.24);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08);
 }
 
-/* Cards, tips, Brief, Storage, Workout exercise cards */
+html[data-glass="1"][data-theme="light"] {
+  background: var(--bg);
+  --surface: rgba(255, 255, 255, 0.76);
+  --surface-2: rgba(245, 247, 252, 0.90);
+  --surface-3: rgba(15, 23, 42, 0.07);
+  --bg-el: rgba(250, 251, 255, 0.97);
+  --sep: rgba(15, 23, 42, 0.14);
+  --glass-edge: 0 0 0 1px rgba(15,23,42,.08), 0 10px 26px rgba(20,28,60,.10);
+  --glass-btn-edge: 0 0 0 1px rgba(15,23,42,.12), 0 3px 10px rgba(20,28,60,.08);
+  --glass-rim: linear-gradient(155deg, rgba(255,255,255,.65) 0%, rgba(255,255,255,.12) 34%, rgba(255,255,255,0) 62%);
+}
+html[data-glass="1"][data-theme="light"][data-glass-tier="full"][data-glass-scope="all"] .card,
+html[data-glass="1"][data-theme="light"][data-glass-tier="full"] .og-glass-lab-card {
+  background: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 0 0 1px rgba(15,23,42,.06);
+}
+
+/* Cards & surfaces — NO broken ::after filter:url(#lg-refract-card) inset lines! */
 html[data-glass="1"] .card,
 html[data-glass="1"] .ng-tip,
 html[data-glass="1"] .excard,
@@ -68,153 +70,158 @@ html[data-glass="1"] .ex-card,
 html[data-glass="1"] .wcard {
   position: relative;
   border: 0;
-  border-radius: 26px;
+  border-radius: 24px;
   box-shadow: var(--glass-edge);
   background-image: var(--glass-rim);
 }
-
-html[data-glass="1"][data-glass-ca="1"] .card,
-html[data-glass="1"][data-glass-ca="1"] .ng-tip,
-html[data-glass="1"][data-glass-ca="1"] .excard,
-html[data-glass="1"][data-glass-ca="1"] .ex-card {
-  box-shadow: var(--glass-edge), var(--glass-ca-edge);
-}
-
-/* Real Fresnel specular edge overlay via pseudo-element (no CSS blur!) */
-html[data-glass="1"] .card::before,
-html[data-glass="1"] .ng-tip::before,
-html[data-glass="1"] .excard::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: var(--glass-rim);
-  opacity: .9;
-}
-
-/* Subtle SVG SDF refraction applied ONLY on rim chrome layer so text stays razor sharp! */
-html[data-glass="1"][data-glass-tier="full"] .card::after,
-html[data-glass="1"][data-glass-tier="full"] .ng-sheet::after,
-html[data-glass="1"][data-glass-tier="full"] .og-msheet::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  border: 1px solid rgba(255,255,255,.24);
-  filter: url(#lg-refract-card);
-  opacity: .55;
-}
-
 html[data-glass="1"] .card > *,
 html[data-glass="1"] .ng-tip > *,
-html[data-glass="1"] .excard > * { position: relative; z-index: 1 }
+html[data-glass="1"] .excard > * { position: relative }
 
-/* Sheets, modals, nav bars, workout sticky headers, timers */
+/* Sheets & modals over text: dense tint + strong dimming scrim so nothing behind competes */
+html[data-glass="1"] .ng-scrim,
+html[data-glass="1"] .og-msheet-scrim {
+  background: rgba(0, 0, 0, 0.68);
+}
 html[data-glass="1"] .ng-sheet,
 html[data-glass="1"] .sheet,
-html[data-glass="1"] .og-msheet,
-html[data-glass="1"] #tabbar,
+html[data-glass="1"] .og-msheet {
+  background: var(--bg-el);
+  border-top: 1px solid var(--sep);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.52);
+  border-radius: 28px 28px 0 0;
+}
+
+/* Workout sticky headers, chat chrome, timers */
 html[data-glass="1"] .whdr.stick,
 html[data-glass="1"] .chat-hdr,
 html[data-glass="1"] .composer,
 html[data-glass="1"] #timer,
 html[data-glass="1"] .rtimer {
-  background-image: var(--glass-rim);
+  background: var(--bg-el);
   box-shadow: var(--glass-edge);
 }
-html[data-glass="1"] .ng-sheet,
-html[data-glass="1"] .og-msheet { border-radius: 30px 30px 0 0; position: relative; overflow: hidden }
-html[data-glass="1"] #tabbar { background-color: var(--bg-el); border-top: 0 }
 
 /* Workout set rows */
 html[data-glass="1"] .srow,
 html[data-glass="1"] .set-row {
-  background: rgba(255,255,255,.045);
+  background: rgba(255,255,255,.055);
   border-radius: 14px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.04);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08);
 }
 html[data-glass="1"][data-theme="light"] .srow,
 html[data-glass="1"][data-theme="light"] .set-row {
-  background: rgba(255,255,255,.5);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 4px rgba(15,23,42,.06);
+  background: rgba(255,255,255,.64);
+  box-shadow: 0 0 0 1px rgba(15,23,42,.08);
 }
 
-/* Segmented pills, buttons, chips, inputs */
+/* Complete button & chip shapes (not just a top-edge highlight!) */
 html[data-glass="1"] .ng-seg,
 html[data-glass="1"] .seg {
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.1);
-  background-image: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
+  border-radius: 99px;
+  background: var(--surface-3);
+  border: 1px solid var(--sep);
+  box-shadow: none;
 }
 html[data-glass="1"] .ng-seg button.on,
 html[data-glass="1"] .seg button.on {
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 10px rgba(0,0,0,.28);
+  background: var(--surface-2);
+  color: var(--label);
+  border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 2px 8px rgba(0,0,0,.28);
 }
-html[data-glass="1"] .ng-fab,
 html[data-glass="1"] .ng-btn,
 html[data-glass="1"] .btn {
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.12), 0 10px 24px rgba(0,0,0,.3);
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: var(--glass-btn-edge);
+}
+html[data-glass="1"] .ng-btn.ghost,
+html[data-glass="1"] .btn.ghost {
+  background: var(--surface-2);
+  border: 1px solid var(--sep);
+  color: var(--label);
+  box-shadow: none;
+}
+html[data-glass="1"] .ng-btn:disabled,
+html[data-glass="1"] .btn:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+html[data-glass="1"] .ng-fab {
+  border: 1px solid rgba(255,255,255,.28);
+  box-shadow: 0 10px 28px rgba(0,0,0,.44);
 }
 html[data-glass="1"] .ng-chip,
 html[data-glass="1"] .chip {
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.26), inset 0 0 0 1px rgba(255,255,255,.1);
+  border: 1px solid var(--sep);
+  box-shadow: 0 2px 8px rgba(0,0,0,.18);
 }
 html[data-glass="1"] .ng-in {
-  background: rgba(255,255,255,.07);
-  box-shadow: inset 0 1px 2px rgba(0,0,0,.18), inset 0 -1px 0 rgba(255,255,255,.12);
+  background: var(--surface-2);
+  border: 1px solid var(--sep);
+  box-shadow: none;
 }
-
-/* Full tier subtle refraction on floating buttons/pills */
-html[data-glass="1"][data-glass-tier="full"] .ng-fab {
-  position: fixed;
-}
-
-/* Steel tint override */
-html[data-glass="1"][data-glass-tint="steel"] { --surface: rgba(255,255,255,.11); --surface-2: rgba(255,255,255,.18); --surface-3: rgba(255,255,255,.15) }
-html[data-glass="1"][data-glass-tint="steel"][data-theme="light"] { --surface: rgba(255,255,255,.68); --surface-2: rgba(255,255,255,.88); --surface-3: rgba(255,255,255,.78) }
 
 /* AMOLED true black mode */
-html[data-amoled="1"][data-theme="dark"] { --bg: #000; --bg-el: #000; --surface: #0b0b0d; --surface-2: #161619; --surface-3: #1d1d21; --sep: rgba(255,255,255,.11) }
-html[data-amoled="1"][data-theme="dark"] body { background: #000 }
-html[data-amoled="1"][data-theme="dark"] #tabbar { background: #000 }
-html[data-amoled="1"][data-glass="1"][data-theme="dark"][data-glass-tint] {
-  --surface: rgba(255,255,255,.055);
-  --surface-2: rgba(255,255,255,.1);
-  --surface-3: rgba(255,255,255,.09);
-  --bg-el: rgba(6,6,10,.95);
-  --glass-edge: inset 0 1px 0 rgba(255,255,255,.26), inset 0 0 0 1px rgba(255,255,255,.08);
+html[data-amoled="1"][data-theme="dark"] {
+  --bg: #000000;
+  --bg-el: #0c0d12;
+  --surface: rgba(14, 15, 20, 0.78);
+  --surface-2: rgba(24, 26, 34, 0.88);
+  --surface-3: rgba(255, 255, 255, 0.08);
+  --sep: rgba(255, 255, 255, 0.12);
 }
+html[data-amoled="1"][data-theme="dark"] body { background: transparent }
+html[data-amoled="1"][data-glass="1"][data-glass-tier="full"][data-glass-scope="all"] .card,
+html[data-amoled="1"][data-glass="1"][data-glass-tier="full"] .og-glass-lab-card {
+  background: rgba(8, 10, 14, 0.28);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.09);
+}
+
+/* Glass Lab interactive single-card preview */
+.og-glass-lab-wrap { margin-top: 10px }
+.og-glass-lab-card { padding: 14px; border-radius: 24px }
+.og-lab-sliders { display: grid; gap: 8px; margin-top: 10px }
+.og-lab-s { display: grid; gap: 3px; font-size: 12.5px; color: var(--label-2) }
+.og-lab-s span { display: flex; justify-content: space-between }
+.og-lab-s b { color: var(--label); font-variant-numeric: tabular-nums }
+.og-lab-s input[type="range"] { width: 100%; accent-color: var(--acc) }
 
 /* Reduced transparency fallback */
 @media (prefers-reduced-transparency: reduce) {
-  html[data-glass="1"] .card::after,
-  html[data-glass="1"] .ng-sheet::after,
-  html[data-glass="1"] .og-msheet::after { display: none }
   html[data-glass="1"] { --surface: var(--surface-2); --bg-el: var(--bg) }
 }
 
-/* Live wave & WebGL droplets */
+/* Fallback live ribbons (Lite tier only) */
 .live-wave { display: none }
 html[data-wave="1"] .live-wave { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none }
-.lw { position: absolute; left: 0; width: 100%; animation: lw-bob var(--bob-s, 14s) ease-in-out infinite alternate; will-change: transform }
-.lw-track { width: 200%; height: 100%; animation: lw-drift var(--dur, 40s) linear infinite; will-change: transform }
+.lw { position: absolute; left: 0; width: 100%; animation: lw-bob var(--bob-s, 18s) ease-in-out infinite alternate; will-change: transform }
+.lw-track { width: 200%; height: 100%; animation: lw-drift var(--dur, 58s) linear infinite; will-change: transform }
 .lw-track svg { display: block; width: 100%; height: 100% }
 .lw.c1 { color: rgb(var(--g1)) }
 .lw.c2 { color: rgb(var(--g3)) }
-.lw-webgl { display: block; width: 100%; height: 100% }
-html[data-wave="1"][data-theme="light"] .live-wave { opacity: .62 }
+html[data-wave="1"][data-theme="light"] .live-wave { opacity: .48 }
+.live-wave.bg-aurora { background: linear-gradient(155deg, #000 18%, rgba(13,75,97,.38) 55%, rgba(60,30,110,.34) 90%) }
+.live-wave.bg-ember { background: radial-gradient(circle at 28% 82%, rgba(180,58,18,.30), transparent 55%), radial-gradient(circle at 75% 24%, rgba(130,22,36,.24), transparent 50%), #000 }
+.live-wave.bg-emerald { background: radial-gradient(circle at 22% 34%, rgba(14,140,94,.28), transparent 52%), radial-gradient(circle at 74% 72%, rgba(10,108,128,.24), transparent 52%), #000 }
+.live-wave.bg-metal { background: linear-gradient(135deg, #000 12%, rgba(72,88,118,.32) 52%, #000 88%) }
 @keyframes lw-drift { to { transform: translate3d(-50%, 0, 0) } }
 @keyframes lw-bob { from { transform: translate3d(0, calc(var(--bob, 12px) * -1), 0) } to { transform: translate3d(0, var(--bob, 12px), 0) } }
 @media (prefers-reduced-motion: reduce) { .lw, .lw-track { animation: none } }
 html[data-ng-motion="0"] .lw, html[data-ng-motion="0"] .lw-track { animation: none }
 
-/* Custom wallpaper layer */
+/* Custom wallpaper layer (Lite fallback) */
 .og-wallpaper { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden }
 .og-wp-media { width: 100%; height: 100%; object-fit: cover; display: block }
-.og-wp-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.38) }
-html[data-theme="light"] .og-wp-scrim { background: rgba(255,255,255,.32) }
+.og-wp-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.44) }
+html[data-theme="light"] .og-wp-scrim { background: rgba(255,255,255,.36) }
 .og-wp-picker { display: grid; gap: 6px }
+.og-wp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px }
+.og-wp-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 1px solid var(--sep); background: var(--surface-3); border-radius: 14px; padding: 6px 4px; color: var(--label-2); font: inherit; cursor: pointer }
+.og-wp-tile.on { border-color: var(--acc); color: var(--label); background: var(--acc-soft) }
+.og-wp-swatch { width: 100%; height: 32px; border-radius: 9px; display: block }
+.og-wp-tile small { font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center }
 .og-wp-preview-box { display: grid; gap: 6px }
 .og-wp-preview { width: 100%; max-height: 180px; border-radius: 16px; object-fit: cover; display: block; border: 1px solid var(--sep) }
 .og-wp-empty { padding: 20px; border-radius: 14px; background: var(--surface-3); text-align: center }
@@ -260,27 +267,35 @@ html[data-theme="light"] .og-wp-scrim { background: rgba(255,255,255,.32) }
 .ng-item-row .ng-item { flex: 1; border-top: 0; min-width: 0 }
 .ng-mealtoggle { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: inherit; font: inherit; padding: 2px 0; cursor: pointer }
 
-/* Interactive muscle diagram (Workstream 8) */
+/* Interactive muscle diagram (P0.2 & P0.3 fixes) */
 .og-imap { position: relative }
-.og-imap-toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 8px }
-.og-imap-vp { position: relative; width: 100%; height: min(44vh, 340px); overflow: hidden; display: grid; place-items: center; touch-action: none; border-radius: 18px }
-.og-imap-vp.flipping { opacity: .25; transition: opacity 200ms ease }
+.og-imap-vp { position: relative; width: 100%; height: min(46vh, 360px); overflow: hidden; display: grid; place-items: center; touch-action: pan-y; border-radius: 18px; --bm-base: #525666 }
+html[data-theme="light"] .og-imap-vp { --bm-base: #c7ccd6 }
+.og-imap-vp.flipping { opacity: .22; transition: opacity 200ms ease }
 .og-imap-stage { width: 100%; height: 100%; display: grid; place-items: center; transform-origin: center center; will-change: transform }
-.og-imap-stage svg { max-height: 100%; width: auto; height: 100% }
+.og-imap-stage svg { max-height: 100%; width: auto; height: 100%; display: block }
+.og-imap-vp .bm-sil { fill: rgba(255,255,255,.14); stroke: rgba(255,255,255,.08); stroke-width: 2 }
+html[data-theme="light"] .og-imap-vp .bm-sil { fill: rgba(15,23,42,.12); stroke: rgba(15,23,42,.08) }
+.og-imap-vp .bm-m { fill: var(--bm-base); stroke: rgba(0,0,0,.35); stroke-width: 2.5 }
+.og-imap-vp .bm-m.l4 { fill: #ff453a }
+.og-imap-vp .bm-m.l3 { fill: #ff9f0a }
+.og-imap-vp .bm-m.l2 { fill: #ffd60a }
+.og-imap-vp .bm-m.l1 { fill: #b8a32a }
 .og-mgroup { transition: opacity 250ms ease }
-.og-mgroup.dimmed { opacity: .25 }
+.og-mgroup.dimmed { opacity: .24 }
 .og-mhit { pointer-events: stroke; cursor: pointer }
-.og-imap svg.show-layers .bm-m { stroke: var(--label); stroke-width: 2; stroke-opacity: .6 }
+.og-imap svg.show-layers .bm-m { stroke: var(--label); stroke-width: 3; stroke-opacity: .7 }
 @keyframes ogMusclePulse {
-  0%, 100% { filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 2px 6px rgba(0,0,0,.45)); stroke-width: 6 }
-  50% { filter: drop-shadow(0 0 11px currentColor) drop-shadow(0 3px 10px rgba(0,0,0,.55)); stroke-width: 9 }
+  0%, 100% { stroke: rgba(255,255,255,.95); stroke-width: 7 }
+  50% { stroke: rgba(255,255,255,.65); stroke-width: 12 }
 }
-.og-mpulse { stroke: rgba(255,255,255,.92); animation: ogMusclePulse 1.2s ease-in-out infinite }
+.og-mpulse { animation: ogMusclePulse 1.2s ease-in-out infinite }
 .og-imap.no-motion .og-mpulse { animation: none }
 .og-imap.no-motion .og-mgroup { transition: none }
 
-.og-msheet-scrim { position: fixed; inset: 0; z-index: 65; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.22); animation: ogFadeIn 200ms ease }
-.og-msheet { width: 100%; max-width: 540px; padding: 10px 16px calc(20px + var(--sab)); border-radius: 28px 28px 0 0; background: var(--bg-el); border-top: 1px solid var(--sep); box-shadow: var(--glass-edge); animation: ogSheetUp 300ms cubic-bezier(.23,1,.32,1); touch-action: pan-y }
+/* Muscle detail sheet (portaled to document.body, dense opaque tint + high z-index!) */
+.og-msheet-scrim { position: fixed; inset: 0; z-index: 220; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.64); animation: ogFadeIn 180ms ease }
+.og-msheet { width: 100%; max-width: 540px; max-height: 78vh; overflow-y: auto; padding: 10px 16px calc(22px + var(--sab)); border-radius: 28px 28px 0 0; background: var(--bg-el); border-top: 1px solid var(--sep); box-shadow: 0 -12px 44px rgba(0,0,0,.55); animation: ogSheetUp 280ms cubic-bezier(.23,1,.32,1); touch-action: pan-y }
 .og-msheet-grab { width: 38px; height: 4px; border-radius: 99px; background: var(--sep); margin: 0 auto 10px }
 .og-msheet-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px }
 .og-msheet-hd h3 { margin: 2px 0 0; font-size: 20px }
@@ -304,4 +319,186 @@ html[data-theme="light"] .og-wp-scrim { background: rgba(255,255,255,.32) }
 @media (prefers-reduced-motion: reduce) {
   .og-msheet, .og-msheet-scrim, .og-mpulse { animation: none !important }
   .og-imap-stage, .og-mgroup { transition: none !important }
+}
+
+/* ============================================================================
+   v2 Polish Styles: Floating Bottom Bar, Home Macro Card, Daily Brief Import,
+   Refined Stacked Meals, Unified Workout Controls, Motion & Macro Tokens
+   ========================================================================== */
+
+/* P1.7 Floating rounded glass bottom bar with sliding active indicator */
+#tabbar.og-float-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + var(--sab));
+  max-width: 536px;
+  margin: 0 auto;
+  height: 66px;
+  padding: 6px;
+  border-radius: 30px;
+  border: 1px solid var(--sep);
+  background: var(--bg-el);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.44);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 0;
+  z-index: 50;
+}
+html[data-theme="light"] #tabbar.og-float-bar {
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+}
+#tabbar.og-float-bar .og-tab-indicator {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  bottom: 6px;
+  width: calc((100% - 12px) / 5);
+  border-radius: 24px;
+  background: var(--acc-soft);
+  border: 1px solid var(--acc-line);
+  transition: transform 280ms cubic-bezier(.32, .72, 0, 1), opacity 180ms ease;
+  pointer-events: none;
+  z-index: 0;
+}
+#tabbar.og-float-bar > button {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  height: 54px;
+  border-radius: 22px;
+}
+#tabbar.og-float-bar > button.start .cir {
+  width: 40px;
+  height: 40px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+}
+
+/* P1.5 Home Nutrition entry card */
+.og-home-macros {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.og-home-macros .mp { color: var(--macro-p, #FF6B6B) }
+.og-home-macros .mc { color: var(--macro-c, #38BDF8) }
+.og-home-macros .mf { color: var(--macro-f, #FBBF24) }
+
+/* P1.6 Daily Brief date browser & import modal */
+.og-brief-datenav { display: flex; align-items: center; gap: 8px; margin-bottom: 8px }
+.og-import-sheet { max-height: 88vh }
+.og-tpl-box { padding: 10px 12px; border-radius: 14px; background: var(--surface-3); border: 1px solid var(--sep) }
+.og-tpl-code { margin: 0; font-size: 11.5px; line-height: 1.4; max-height: 120px; overflow: auto; white-space: pre-wrap; color: var(--label-2) }
+.og-import-ta { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12.5px; resize: vertical }
+.og-import-preview { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-3); border: 1px solid var(--sep) }
+.og-imp-day { padding: 6px 0; border-top: var(--hair) solid var(--sep) }
+.og-imp-day:first-of-type { border-top: 0 }
+
+/* P2.9 Global macro color labels */
+.mp, .ng-mmac .mp b, .ng-macros .mp b { color: var(--macro-p, #FF6B6B) }
+.mc, .ng-mmac .mc b, .ng-macros .mc b { color: var(--macro-c, #38BDF8) }
+.mf, .ng-mmac .mf b, .ng-macros .mf b { color: var(--macro-f, #FBBF24) }
+.ng-track i.p, .ng-mbar .p { background: linear-gradient(90deg, #FF6B6B, #FF9494) }
+.ng-track i.c, .ng-mbar .c { background: linear-gradient(90deg, #38BDF8, #7DD3FC) }
+.ng-track i.f, .ng-mbar .f { background: linear-gradient(90deg, #FBBF24, #FDE68A) }
+
+/* P2.11 Refined layered stacked meal card */
+.og-meal-stack {
+  transition: transform 240ms cubic-bezier(.32, .72, 0, 1), box-shadow 240ms ease;
+}
+.og-meal-stack.collapsed::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -5px;
+  height: 10px;
+  border-radius: 0 0 18px 18px;
+  background: var(--surface-2);
+  border: 1px solid var(--sep);
+  border-top: 0;
+  opacity: .55;
+  z-index: -1;
+  pointer-events: none;
+}
+.og-meal-time { font-size: 12px; font-weight: 500; color: var(--label-2); margin-inline-start: 4px }
+.og-meal-kcal { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--label) }
+.og-meal-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 4px;
+}
+.og-meal-line .dot { color: var(--label-3) }
+.og-meal-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms cubic-bezier(.32, .72, 0, 1), opacity 220ms ease;
+  opacity: 0;
+}
+.og-meal-expand.show { grid-template-rows: 1fr; opacity: 1 }
+.og-meal-expand-in { overflow: hidden }
+
+/* P2.12 Unified Workout action buttons & grid */
+.wacts, .ex-acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+.wacts button, .ex-acts button {
+  min-height: 40px;
+  border-radius: 13px;
+  font-weight: 600;
+  font-size: 13px;
+  border: 1px solid var(--sep);
+  background: var(--surface-2);
+  color: var(--label);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.wacts button:disabled, .ex-acts button:disabled { opacity: .4; cursor: not-allowed }
+.wacts button.danger, .ex-acts button.danger { color: var(--red); border-color: rgba(255, 69, 58, 0.35); background: rgba(255, 69, 58, 0.12) }
+
+/* P3.13 Directional tab transitions & staggered content rise */
+@keyframes ogSlideFromRight { from { opacity: 0; transform: translate3d(22px, 0, 0) } to { opacity: 1; transform: none } }
+@keyframes ogSlideFromLeft { from { opacity: 0; transform: translate3d(-22px, 0, 0) } to { opacity: 1; transform: none } }
+@keyframes ogAnimDot { 0%, 100% { transform: scale(.8); opacity: .45 } 50% { transform: scale(1.15); opacity: 1 } }
+.og-tab-panel.dir-right { animation: ogSlideFromRight 260ms cubic-bezier(.32, .72, 0, 1) }
+.og-tab-panel.dir-left { animation: ogSlideFromLeft 260ms cubic-bezier(.32, .72, 0, 1) }
+.og-anim-preview { display: flex; gap: 10px; justify-content: center; padding: 10px; border-radius: 12px; background: var(--surface-3); margin-top: 4px }
+.og-anim-preview i { width: 10px; height: 10px; border-radius: 50%; background: var(--acc) }
+.og-anim-preview.mode-full i { animation: ogAnimDot 900ms ease-in-out infinite }
+.og-anim-preview.mode-full i:nth-child(2) { animation-delay: 140ms }
+.og-anim-preview.mode-full i:nth-child(3) { animation-delay: 280ms }
+.og-anim-preview.mode-reduced i { animation: ogAnimDot 1800ms ease-in-out infinite }
+.og-anim-preview.mode-off i { opacity: .65 }
+html[data-anim-mode="reduced"] * { animation-duration: 120ms !important; transition-duration: 120ms !important }
+html[data-anim-mode="off"] *, html[data-ng-motion="0"] * { animation: none !important; transition: none !important }
+@media (prefers-reduced-motion: reduce) {
+  .og-tab-panel, .og-meal-expand, #tabbar.og-float-bar .og-tab-indicator { animation: none !important; transition: none !important }
+}
+
+/* Accessibility helper */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
