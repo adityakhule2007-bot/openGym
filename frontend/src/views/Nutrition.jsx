@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
 import { todayISO } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
 import { useNutrition, uid } from '../lib/nutrition/store.js'
@@ -15,11 +16,11 @@ import { hapticTab, hapticStack, hapticSave, hapticTap } from '../lib/haptics-v2
 import { useTabSwipe } from '../lib/use-tab-swipe.js'
 import { tap, ok, done, hapticsOn, setHaptics } from '../lib/nutrition/haptics.js'
 import { useNewIds, motionOn, applyMotion } from '../lib/nutrition/motion.js'
+import { applyMacroColors, loadMacroColors, saveMacroColors, MACRO_DEFAULTS, barPercents } from '../lib/nutrition/macro-colors.js'
 import NutritionRings from './NutritionRings.jsx'
 import FoodSheet from './NutritionFoodSheet.jsx'
 import NutritionFuel from './NutritionFuel.jsx'
 import NutritionCharts from './NutritionCharts.jsx'
-import NutritionTips from './NutritionTips.jsx'
 import NeuroFuel from './NeuroFuel.jsx'
 import NutritionBackup from './NutritionBackup.jsx'
 import { MeetCard, MeetSheet, MeetSettings } from './NutritionMeet.jsx'
@@ -31,9 +32,42 @@ const r0 = n => Math.round(n)
 const fmt = x => (x >= 10 ? String(Math.round(x)) : x >= 1 ? String(Math.round(x * 10) / 10) : String(Math.round(x * 100) / 100))
 const addDays = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return dayKey(new Date(y, m - 1, d + n).getTime()) }
 const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]
+const SWATCHES = ['#FF6B6B', '#FF9F0A', '#FBBF24', '#30D158', '#38BDF8', '#5E5CE6', '#BF5AF2', '#FF375F']
 
-// Protein, carbs and fat as a share of a meal's calories (4, 4 and 9 kcal per gram).
-const split = t => { const k = [t[IDX.p] * 4, t[IDX.c] * 4, t[IDX.f] * 9], s = k[0] + k[1] + k[2]; return s > 0 ? k.map(x => x / s * 100) : [0, 0, 0] }
+function FoodRow({ e, fresh, onRemove, onDuplicate }) {
+  const [dx, setDx] = useState(0)
+  const start = useRef(null)
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  const onDown = ev => { start.current = { x: ev.clientX, y: ev.clientY, dx } }
+  const onMove = ev => {
+    if (!start.current) return
+    const nx = start.current.dx + ev.clientX - start.current.x
+    if (Math.abs(ev.clientY - start.current.y) > Math.abs(ev.clientX - start.current.x)) return
+    setDx(Math.max(-120, Math.min(120, nx)))
+  }
+  const onUp = () => {
+    if (!start.current) return
+    if (dx <= -72) onRemove()
+    else if (dx >= 72) onDuplicate()
+    setDx(0); start.current = null
+  }
+  return <div className={'ng-entry' + (fresh ? ' new' : '')}>
+    <div className="ng-swipe" style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: reduced ? 'none' : undefined }}
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <time>{hhmm(e.at)}</time>
+      <div><span>{e.name}</span><small>{e.desc} · <b className="mp">P {r0(e.v[1])}</b> <b className="mc">C {r0(e.v[2])}</b> <b className="mf">F {r0(e.v[3])}</b></small></div>
+      <b>{r0(e.v[0])}</b>
+    </div>
+    <div className="ng-swipe-acts" aria-hidden={dx === 0}>
+      <button style={{ background: 'var(--acc)' }} onClick={onDuplicate}>Duplicate</button>
+      <button style={{ background: 'var(--red)' }} onClick={onRemove}>Delete</button>
+    </div>
+    <div className="ng-row" style={{ gap: 0 }}>
+      <button className="iconbtn" onClick={onDuplicate} aria-label={'Duplicate ' + e.name}><Icon name="copy" /></button>
+      <button className="iconbtn" onClick={onRemove} aria-label={'Remove ' + e.name}><Icon name="xmark" /></button>
+    </div>
+  </div>
+}
 
 const TABS = [['today', 'Diary'], ['trends', 'Trends'], ['neuro', 'NeuroFuel'], ['fuel', 'Fuel'], ['micros', 'Nutrients'], ['meet', 'Fuel Meet']]
 const TAB_KEYS = TABS.map(([k]) => k)
@@ -74,6 +108,11 @@ export default function Nutrition() {
   const [expandedMeals, setExpandedMeals] = useState({})
   const [light, setLight] = useState(null)           // a photo record
   const [meetOpen, setMeetOpen] = useState(false)
+  const [macros, setMacros] = useState(loadMacroColors)
+  const [mini, setMini] = useState(false)
+  const [fabOn, setFabOn] = useState(true)
+  const heroRef = useRef(null)
+  const lastY = useRef(0)
   const { S, isToday, dayEntries, dayWater, tot, bodyKg, plannedToday, trainingDay, plan, using, eg, tips } = useDay(day)
   const switchTab = (next, dir) => {
     const curI = TAB_KEYS.indexOf(tab), nxtI = TAB_KEYS.indexOf(next)
@@ -102,7 +141,24 @@ export default function Nutrition() {
   const label = isToday ? 'Today' : new Date(atOf(day, '12:00')).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
   const waterAt = () => (isToday ? Date.now() : atOf(day, '12:00'))
 
-  // A ring closing gets a buzz, once, only when it happens while this day is open (not on opening the screen or changing day).
+  useEffect(() => { applyMacroColors(macros) }, [macros])
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY
+      if (y > lastY.current + 12) setFabOn(false)
+      else if (y < lastY.current - 12) setFabOn(true)
+      lastY.current = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  useEffect(() => {
+    const el = heroRef.current
+    if (!el || tab !== 'today') { setMini(false); return }
+    const io = new IntersectionObserver(([e]) => setMini(!e.isIntersecting), { rootMargin: '-64px 0px 0px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [tab])
   const closed = useRef(null)
   useEffect(() => {
     const now = { p: tot[IDX.p] >= eg.p, c: tot[IDX.c] >= eg.c, f: tot[IDX.f] >= eg.f }
@@ -117,6 +173,12 @@ export default function Nutrition() {
   }, [entries, shots, setShots])
 
   const doSame = () => { addEntries(copyEntries(missing, day, uid)); ok() }
+  const doRemove = e => {
+    const snapshot = { ...e }
+    removeEntry(e.id)
+    useUI.getState().toast('Removed ' + e.name, { action: 'Undo', onAction: () => addEntries([snapshot]) })
+  }
+  const doDuplicate = e => { addEntries([{ ...e, id: uid(), at: e.at + 1 }]); hapticTap() }
   const doCopy = toDay => { addEntries(copyEntries(copy.items, toDay, uid)); ok(); setCopy(null); if (toDay !== day) pickDay(toDay) }
   const pickDay = d => { setDay(d); tap() }
   const doSave = (name, tag) => { saveTemplate(makeTemplate({ id: 't' + uid(), name, tag, entries: save.items })); setSave(null) }
@@ -132,6 +194,12 @@ export default function Nutrition() {
     </div>
 
     <TabRail tab={tab} onPick={k => switchTab(k)} dragOffset={swipe.dragOffset} />
+    {mini && tab === 'today' && <div className="ng-mini" role="status">
+      <b>{r0(tot[0])} kcal</b>
+      <span className="mp">P {r0(tot[IDX.p])}</span>
+      <span className="mc">C {r0(tot[IDX.c])}</span>
+      <span className="mf">F {r0(tot[IDX.f])}</span>
+    </div>}
 
     <div key={tab} className={swipe.direction > 0 ? 'og-tab-panel dir-right' : swipe.direction < 0 ? 'og-tab-panel dir-left' : 'og-tab-panel'}>
     {tab === 'today' && <>
@@ -142,13 +210,19 @@ export default function Nutrition() {
       </div>
 
       {/* 1. Single clear calorie & macro summary (duplicate P/C/F line removed per P2.10) */}
-      <div className="card ng-hero">
+      <div className="card ng-hero" ref={heroRef}>
         <NutritionRings kcal={tot[0]} kcalGoal={eg.kcal}
           macros={[{ key: 'p', value: tot[IDX.p], goal: eg.p }, { key: 'c', value: tot[IDX.c], goal: eg.c }, { key: 'f', value: tot[IDX.f], goal: eg.f }]} />
         <div className="ng-heroft">
           <span><b>{r0(tot[0])}</b> eaten</span>
           <span><b>{r0(eg.kcal)}</b> {using ? 'meet-week ' : ''}goal</span>
         </div>
+      </div>
+
+      <div className="card ng-water">
+        <div className="ng-wtop"><div><small>Water</small><b>{(dayWater / 1000).toFixed(2)}<i> / {(goals.water / 1000).toFixed(1)} L</i></b></div>
+          <div className="ng-row"><button className="ng-chip" onClick={() => { hapticTap(); addWater(250, waterAt()) }}>+250</button><button className="ng-chip" onClick={() => { hapticTap(); addWater(500, waterAt()) }}>+500</button><button className="ng-chip ghost" onClick={() => { hapticTap(); undoWater(dayRange()) }} aria-label="Undo last water">Undo</button></div></div>
+        <div className="ng-track"><i className="w" style={{ width: Math.min(100, dayWater / goals.water * 100) + '%' }} /></div>
       </div>
 
       {plan && <MeetCard plan={plan} using={using} onOpen={() => setMeetOpen(true)} />}
@@ -166,7 +240,7 @@ export default function Nutrition() {
 
       {/* 2. Meals (refined layered glass card per P2.11) */}
       {groups.map((g, gi) => {
-        const t = dayTotals(g.items), sh = split(t), gs = dayShots.filter(s => mealLabel(s.at) === g.l)
+        const t = dayTotals(g.items), sh = barPercents(t[IDX.p], t[IDX.c], t[IDX.f]), gs = dayShots.filter(s => mealLabel(s.at) === g.l)
         const isOpen = !!expandedMeals[g.l]
         const firstTime = hhmm(g.items[0].at)
         return <div className={'card ng-meal og-meal-stack' + (isOpen ? ' open' : ' collapsed')} key={g.l} style={{ '--i': gi }}>
@@ -189,16 +263,11 @@ export default function Nutrition() {
             <span className="dot">·</span>
             <span className="mf">F {r0(t[IDX.f])} g</span>
           </div>
+          <div className="ng-mbar" aria-hidden="true"><i className="p" style={{ width: sh[0] + '%' }} /><i className="c" style={{ width: sh[1] + '%' }} /><i className="f" style={{ width: sh[2] + '%' }} /></div>
           <div className={'og-meal-expand' + (isOpen ? ' show' : '')}>
             <div className="og-meal-expand-in">
-              <div className="ng-mbar" aria-hidden="true"><i className="p" style={{ width: sh[0] + '%' }} /><i className="c" style={{ width: sh[1] + '%' }} /><i className="f" style={{ width: sh[2] + '%' }} /></div>
               <PhotoStrip shots={gs} onOpen={setLight} />
-              {g.items.map(e => <div className={'ng-entry' + (fresh.has(e.id) ? ' new' : '')} key={e.id}>
-                <time>{hhmm(e.at)}</time>
-                <div><span>{e.name}</span><small>{e.desc} · <b className="mp">{r0(e.v[1])}P</b> <b className="mc">{r0(e.v[2])}C</b> <b className="mf">{r0(e.v[3])}F</b></small></div>
-                <b>{r0(e.v[0])}</b>
-                <button className="iconbtn" onClick={() => { hapticTap(); removeEntry(e.id) }} aria-label={'Remove ' + e.name}><Icon name="xmark" /></button>
-              </div>)}
+              {g.items.map(e => <FoodRow key={e.id} e={e} fresh={fresh.has(e.id)} onRemove={() => doRemove(e)} onDuplicate={() => doDuplicate(e)} />)}
             </div>
           </div>
           <div className="ng-acts">
@@ -211,17 +280,7 @@ export default function Nutrition() {
       })}
       {!groups.length && <div className="card ng-empty">Nothing logged for this day yet.<small>Tap + to add a meal{templates.length ? ', or use a saved meal above' : ''}.</small></div>}
 
-      {/* 3. Water */}
-      <div className="card ng-water">
-        <div className="ng-wtop"><div><small>Water</small><b>{(dayWater / 1000).toFixed(2)}<i> / {(goals.water / 1000).toFixed(1)} L</i></b></div>
-          <div className="ng-row"><button className="ng-chip" onClick={() => { hapticTap(); addWater(250, waterAt()) }}>+250</button><button className="ng-chip" onClick={() => { hapticTap(); addWater(500, waterAt()) }}>+500</button><button className="ng-chip ghost" onClick={() => { hapticTap(); undoWater(dayRange()) }} aria-label="Undo last water">↶</button></div></div>
-        <div className="ng-track"><i className="w" style={{ width: Math.min(100, dayWater / goals.water * 100) + '%' }} /></div>
-      </div>
-
-      {/* 4. Coaching Tips */}
-      <NutritionTips tips={tips} />
-
-      <button className="ng-fab" onClick={() => { hapticTap(); setSheet({ tab: 'search' }) }} aria-label="Add food"><Icon name="plus" /></button>
+      <button className={'ng-fab' + (fabOn ? '' : ' hide')} onClick={() => { hapticTap(); setSheet({ tab: 'search' }) }} aria-label="Add food"><Icon name="plus" /></button>
     </>}
 
     {tab === 'neuro' && <NeuroFuel S={S} entries={entries} goals={eg} bodyKg={bodyKg} plannedToday={plannedToday} />}
@@ -246,6 +305,18 @@ export default function Nutrition() {
         {[['kcal', 'Calories'], ['p', 'Protein (g)'], ['c', 'Carbs (g)'], ['f', 'Fat (g)'], ['water', 'Water (ml)']].map(([k, l]) =>
           <label className="ng-f" key={dayType + k}><span>{l}</span><input className="ng-in" inputMode="numeric" defaultValue={goals[k]} onBlur={e => { const n = parseFloat(e.target.value); if (n > 0) setGoals({ [k]: n }) }} /></label>)}
         <p className="ng-muted">The profile you pick here is the one the Diary, rings and tips use.</p>
+      </div>
+
+      <div className="card ng-form">
+        <div className="ng-sec first">Macro colours</div>
+        {[['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']].map(([k, l]) => <div key={k} className="ng-f">
+          <span><b className={'m' + k}>{k.toUpperCase()}</b> {l}</span>
+          <div className="ng-swatches">
+            {SWATCHES.map(hex => <button key={hex} className={macros[k] === hex ? 'on' : ''} style={{ background: hex }} aria-label={l + ' ' + hex} onClick={() => setMacros(saveMacroColors({ ...macros, [k]: hex }))} />)}
+            <label className="ng-picker" aria-label={'Custom ' + l}><input type="color" value={macros[k]} onChange={e => setMacros(saveMacroColors({ ...macros, [k]: e.target.value }))} /></label>
+          </div>
+        </div>)}
+        <button className="ng-link" onClick={() => setMacros(saveMacroColors(MACRO_DEFAULTS))}>Reset to default</button>
       </div>
 
       <MeetSettings />

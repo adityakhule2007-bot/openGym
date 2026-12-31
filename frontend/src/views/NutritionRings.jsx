@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useCountUp } from '../lib/nutrition/motion.js'
 
-// Global macro colours (P2.9):
-//   Protein: #FF6B6B (coral)
-//   Carbs:   #38BDF8 (sky blue)
-//   Fats:    #FBBF24 (warm amber)
-//   Calorie ring: neutral white (#FFFFFF dark / #18181B light via CSS .ng-kring)
+import { MACRO_DEFAULTS } from '../lib/nutrition/macro-colors.js'
+
 const RINGS = [
-  { key: 'p', code: 'P', label: 'Protein', r: 96, a: '#FF6B6B', b: '#FF9494' },
-  { key: 'c', code: 'C', label: 'Carbs', r: 76, a: '#38BDF8', b: '#7DD3FC' },
-  { key: 'f', code: 'F', label: 'Fats', r: 56, a: '#FBBF24', b: '#FDE68A' },
+  { key: 'p', code: 'P', label: 'Protein', r: 96, a: 'var(--macro-p, ' + MACRO_DEFAULTS.p + ')' },
+  { key: 'c', code: 'C', label: 'Carbs', r: 76, a: 'var(--macro-c, ' + MACRO_DEFAULTS.c + ')' },
+  { key: 'f', code: 'F', label: 'Fats', r: 56, a: 'var(--macro-f, ' + MACRO_DEFAULTS.f + ')' },
 ]
 const SW = 16, CX = 120
 
@@ -32,7 +29,7 @@ export default function NutritionRings({ kcal, kcalGoal, macros }) {
     <div className="ng-ringbox">
       <svg viewBox="0 0 240 240" role="img" aria-label={`${Math.abs(left)} kilocalories ${over ? 'over' : 'left'}`}>
         <defs>
-          {RINGS.map(g => <linearGradient key={g.key} id={'ngg-' + g.key} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={g.a} /><stop offset="1" stopColor={g.b} /></linearGradient>)}
+          {RINGS.map(g => <linearGradient key={g.key} id={'ngg-' + g.key} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={g.a} /><stop offset="1" stopColor={g.a} /></linearGradient>)}
         </defs>
         <circle cx={CX} cy={CX} r="112" className="ng-track" fill="none" strokeWidth="4" />
         <circle cx={CX} cy={CX} r="112" className="ng-kring" fill="none" strokeWidth="4" strokeLinecap="round" transform={`rotate(-90 ${CX} ${CX})`}

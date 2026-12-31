@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { dailySeries, averageOf, sleepAverage } from '../lib/nutrition/trends.js'
 
-const W = 340, H = 156, PX = 10, PT = 14, PB = 24
+const W = 340, H = 156, PX = 28, PT = 14, PB = 24
 const r0 = n => Math.round(n)
 
 // Smooth line through points (Catmull-Rom to cubic bezier).
@@ -84,15 +84,15 @@ function Bars({ days, series, goalLine, unit }) {
 }
 
 const MACRO = [
-  { key: 'p', a: '#FF9494', b: '#FF6B6B', label: 'P · Protein' },
-  { key: 'c', a: '#7DD3FC', b: '#38BDF8', label: 'C · Carbs' },
-  { key: 'f', a: '#FDE68A', b: '#FBBF24', label: 'F · Fats' },
+  { key: 'p', a: 'var(--macro-p)', b: 'var(--macro-p)', label: 'P · Protein' },
+  { key: 'c', a: 'var(--macro-c)', b: 'var(--macro-c)', label: 'C · Carbs' },
+  { key: 'f', a: 'var(--macro-f)', b: 'var(--macro-f)', label: 'F · Fats' },
 ]
 const TREND_METRICS = [
   { key: 'k', targetKey: 'kcal', label: 'Calories', unit: ' kcal', color: 'var(--label)', colorEnd: 'var(--label-2)' },
-  { key: 'p', targetKey: 'p', label: 'P · Protein', unit: ' g', color: '#FF6B6B', colorEnd: '#FF9494' },
-  { key: 'c', targetKey: 'c', label: 'C · Carbs', unit: ' g', color: '#38BDF8', colorEnd: '#7DD3FC' },
-  { key: 'f', targetKey: 'f', label: 'F · Fats', unit: ' g', color: '#FBBF24', colorEnd: '#FDE68A' },
+  { key: 'p', targetKey: 'p', label: 'P · Protein', unit: ' g', color: 'var(--macro-p)', colorEnd: 'var(--macro-p)' },
+  { key: 'c', targetKey: 'c', label: 'C · Carbs', unit: ' g', color: 'var(--macro-c)', colorEnd: 'var(--macro-c)' },
+  { key: 'f', targetKey: 'f', label: 'F · Fats', unit: ' g', color: 'var(--macro-f)', colorEnd: 'var(--macro-f)' },
 ]
 const WATER = [{ key: 'w', a: '#8be9ff', b: '#30b0ff' }]
 const RANGES = [7, 30, 90]

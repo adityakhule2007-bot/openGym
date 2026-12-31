@@ -41,9 +41,9 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
     const M = 4                                   // breathing room against the clip
     const cx = hover.x / W * cw, cy = hover.y / h * ch
     tip.style.left = Math.max(M, Math.min(cw - tw - M, cx - tw / 2)) + 'px'
-    // Parked at the top, but dropped below the point when the point sits high
-    // enough that the label would cover the very value it is reporting.
-    tip.style.top = (cy < th + 14 ? Math.min(ch - th - M, cy + 14) : M) + 'px'
+    // Always clear of the marker: above it, or below when there is no room above.
+    const above = cy - th - 16
+    tip.style.top = (above >= M ? above : Math.min(ch - th - M, cy + 18)) + 'px'
   })
 
   if (!points || points.length === 0) return <div className="empty small">{t('No data yet')}</div>
@@ -105,9 +105,11 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
     ticks.forEach((tk, i) => {
       if (i % every) return
       const x = X(tk.t)
+      const nearLeft = x < P.l + 22, nearRight = x > W - P.r - 22
+      const labelX = nearLeft ? P.l : nearRight ? W - P.r : x
       gridlines.push(<g key={'x' + i}>
         <line x1={x} y1={P.t} x2={x} y2={H - P.b} stroke="var(--sep-op)" strokeWidth="1" strokeDasharray="2 4" />
-        <text x={x} y={H - 7} textAnchor={tk.anchor || 'middle'} fontSize="9.5" fill="var(--label-2)">{tk.txt}</text>
+        <text x={labelX} y={H - 7} textAnchor={nearLeft ? 'start' : nearRight ? 'end' : 'middle'} fontSize="9.5" fill="var(--label-2)">{tk.txt}</text>
       </g>)
     })
   }

@@ -64,15 +64,14 @@ html[data-glass="1"][data-theme="light"][data-glass-tier="full"] .og-glass-lab-c
 
 /* Cards & surfaces — NO broken ::after filter:url(#lg-refract-card) inset lines! */
 html[data-glass="1"] .card,
-html[data-glass="1"] .ng-tip,
 html[data-glass="1"] .excard,
 html[data-glass="1"] .ex-card,
 html[data-glass="1"] .wcard {
   position: relative;
   border: 0;
-  border-radius: 24px;
-  box-shadow: var(--glass-edge);
-  background-image: var(--glass-rim);
+  border-radius: var(--r-card);
+  box-shadow: 0 0 0 1px var(--sep);
+  background-image: none;
 }
 html[data-glass="1"] .card > *,
 html[data-glass="1"] .ng-tip > *,
@@ -404,28 +403,14 @@ html[data-theme="light"] #tabbar.og-float-bar {
 .mp, .ng-mmac .mp b, .ng-macros .mp b { color: var(--macro-p, #FF6B6B) }
 .mc, .ng-mmac .mc b, .ng-macros .mc b { color: var(--macro-c, #38BDF8) }
 .mf, .ng-mmac .mf b, .ng-macros .mf b { color: var(--macro-f, #FBBF24) }
-.ng-track i.p, .ng-mbar .p { background: linear-gradient(90deg, #FF6B6B, #FF9494) }
-.ng-track i.c, .ng-mbar .c { background: linear-gradient(90deg, #38BDF8, #7DD3FC) }
-.ng-track i.f, .ng-mbar .f { background: linear-gradient(90deg, #FBBF24, #FDE68A) }
+.ng-track i.p, .ng-mbar .p { background: linear-gradient(90deg, var(--macro-p), color-mix(in srgb, var(--macro-p) 72%, white)) }
+.ng-track i.c, .ng-mbar .c { background: linear-gradient(90deg, var(--macro-c), color-mix(in srgb, var(--macro-c) 72%, white)) }
+.ng-track i.f, .ng-mbar .f { background: linear-gradient(90deg, var(--macro-f), color-mix(in srgb, var(--macro-f) 72%, white)) }
 
 /* P2.11 Refined layered stacked meal card */
 .og-meal-stack {
   transition: transform 240ms cubic-bezier(.32, .72, 0, 1), box-shadow 240ms ease;
-}
-.og-meal-stack.collapsed::before {
-  content: '';
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: -5px;
-  height: 10px;
-  border-radius: 0 0 18px 18px;
-  background: var(--surface-2);
-  border: 1px solid var(--sep);
-  border-top: 0;
-  opacity: .55;
-  z-index: -1;
-  pointer-events: none;
+  overflow: hidden;
 }
 .og-meal-time { font-size: 12px; font-weight: 500; color: var(--label-2); margin-inline-start: 4px }
 .og-meal-kcal { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--label) }
