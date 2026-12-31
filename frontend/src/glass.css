@@ -122,13 +122,10 @@ html[data-glass="1"] .seg {
   border: 1px solid var(--sep);
   box-shadow: none;
 }
+html[data-glass="1"] .ng-seg button,
+html[data-glass="1"] .seg button { background: transparent; border: 0; box-shadow: none; border-radius: 99px }
 html[data-glass="1"] .ng-seg button.on,
-html[data-glass="1"] .seg button.on {
-  background: var(--surface-2);
-  color: var(--label);
-  border: 1px solid rgba(255,255,255,.16);
-  box-shadow: 0 2px 8px rgba(0,0,0,.28);
-}
+html[data-glass="1"] .seg button.on { background: transparent; border: 0; box-shadow: none; color: var(--label) }
 html[data-glass="1"] .ng-btn,
 html[data-glass="1"] .btn {
   border-radius: 16px;
@@ -354,7 +351,7 @@ html[data-theme="light"] #tabbar.og-float-bar {
   top: 6px;
   bottom: 6px;
   width: calc((100% - 12px) / 5);
-  border-radius: 24px;
+  border-radius: 99px;
   background: var(--acc-soft);
   border: 1px solid var(--acc-line);
   transition: transform 280ms cubic-bezier(.32, .72, 0, 1), opacity 180ms ease;
