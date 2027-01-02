@@ -19,13 +19,16 @@ html[data-glass-tint="graphite"] { --g1: 142,142,147; --g2: 99,99,102; --g3: 174
   inset: 0;
   width: 100vw;
   height: 100vh;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
   display: block;
 }
+html[data-glass="1"] #app,
+html[data-glass="1"] #tabbar { position: relative; z-index: 1 }
+html[data-glass="1"] #tabbar { position: fixed; z-index: 50 }
 
 html[data-glass="1"] {
-  background: var(--bg);
+  background: transparent;
   --surface: rgba(20, 23, 32, 0.56);
   --surface-2: rgba(30, 34, 46, 0.72);
   --surface-3: rgba(255, 255, 255, 0.10);
@@ -38,11 +41,21 @@ html[data-glass="1"] {
 }
 html[data-glass="1"] body { background: transparent }
 
-/* In Full WebGL mode, cards stay mostly transparent so the refracted WebGL glass beneath shines through cleanly! */
+/* Full WebGL: cards stay transparent so the AirGlass canvas shows through. */
 html[data-glass="1"][data-glass-tier="full"][data-glass-scope="all"] .card,
-html[data-glass="1"][data-glass-tier="full"] .og-glass-lab-card {
-  background: rgba(16, 18, 26, 0.24);
-  box-shadow: 0 0 0 1px rgba(255,255,255,.08);
+html[data-glass="1"][data-glass-tier="full"] .og-glass-lab-card,
+html[data-glass="1"][data-glass-tier="full"] .excard,
+html[data-glass="1"][data-glass-tier="full"] .wcard {
+  background: rgba(8, 10, 14, 0.58);
+  box-shadow: 0 10px 28px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.45);
+}
+html[data-glass="1"][data-glass-scrim="1"][data-glass-tier="full"] .card,
+html[data-glass="1"][data-glass-scrim="1"][data-glass-tier="full"] .og-glass-lab-card {
+  background: rgba(8, 10, 14, 0.58);
+}
+html[data-glass="1"][data-theme="light"][data-glass-scrim="1"][data-glass-tier="full"] .card,
+html[data-glass="1"][data-theme="light"][data-glass-scrim="1"][data-glass-tier="full"] .og-glass-lab-card {
+  background: rgba(255, 255, 255, 0.40);
 }
 
 html[data-glass="1"][data-theme="light"] {
@@ -58,8 +71,8 @@ html[data-glass="1"][data-theme="light"] {
 }
 html[data-glass="1"][data-theme="light"][data-glass-tier="full"][data-glass-scope="all"] .card,
 html[data-glass="1"][data-theme="light"][data-glass-tier="full"] .og-glass-lab-card {
-  background: rgba(255, 255, 255, 0.42);
-  box-shadow: 0 0 0 1px rgba(15,23,42,.06);
+  background: rgba(255, 255, 255, 0.40);
+  box-shadow: 0 10px 26px rgba(20,28,60,.12), 0 2px 8px rgba(20,28,60,.10);
 }
 
 /* Cards & surfaces — NO broken ::after filter:url(#lg-refract-card) inset lines! */
@@ -69,9 +82,16 @@ html[data-glass="1"] .ex-card,
 html[data-glass="1"] .wcard {
   position: relative;
   border: 0;
-  border-radius: var(--r-card);
-  box-shadow: 0 0 0 1px var(--sep);
+  border-radius: var(--ag-corner, var(--r-card));
+  box-shadow: 0 10px 28px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.45);
+  background: rgba(14, 16, 22, 0.72);
   background-image: none;
+  margin-inline: 2px;
+}
+html[data-glass="1"][data-theme="light"] .card,
+html[data-glass="1"][data-theme="light"] .excard,
+html[data-glass="1"][data-theme="light"] .wcard {
+  background: rgba(255, 255, 255, 0.72);
 }
 html[data-glass="1"] .card > *,
 html[data-glass="1"] .ng-tip > *,
@@ -128,9 +148,13 @@ html[data-glass="1"] .ng-seg button.on,
 html[data-glass="1"] .seg button.on { background: transparent; border: 0; box-shadow: none; color: var(--label) }
 html[data-glass="1"] .ng-btn,
 html[data-glass="1"] .btn {
-  border-radius: 16px;
-  border: 1px solid rgba(255,255,255,.14);
-  box-shadow: var(--glass-btn-edge);
+  border-radius: 999px;
+  border: 0;
+  box-shadow: 0 8px 20px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 html[data-glass="1"] .ng-btn.ghost,
 html[data-glass="1"] .btn.ghost {
@@ -171,13 +195,40 @@ html[data-amoled="1"][data-theme="dark"] {
 html[data-amoled="1"][data-theme="dark"] body { background: transparent }
 html[data-amoled="1"][data-glass="1"][data-glass-tier="full"][data-glass-scope="all"] .card,
 html[data-amoled="1"][data-glass="1"][data-glass-tier="full"] .og-glass-lab-card {
-  background: rgba(8, 10, 14, 0.28);
-  box-shadow: 0 0 0 1px rgba(255,255,255,.09);
+  background: rgba(8, 10, 14, 0.62);
+  box-shadow: 0 10px 28px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.45);
 }
 
-/* Glass Lab interactive single-card preview */
+/* AirGlass settings + live preview */
 .og-glass-lab-wrap { margin-top: 10px }
-.og-glass-lab-card { padding: 14px; border-radius: 24px }
+.og-glass-lab-card { padding: 14px; border-radius: var(--ag-corner, 28px); position: relative; z-index: 1 }
+.og-ag-preview-stage {
+  position: relative; overflow: hidden; border-radius: 22px; min-height: 148px;
+  padding: 16px; isolation: isolate;
+}
+.og-ag-stripes {
+  position: absolute; inset: 0; z-index: 0;
+  background: repeating-linear-gradient(90deg, #1f8a4c 0 28px, #2b4fd6 28px 56px);
+}
+.og-ag-presets, .og-ag-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center }
+.og-ag-swatch {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer;
+}
+.og-ag-swatch.on { border-color: var(--label); box-shadow: 0 0 0 2px var(--bg) }
+.og-ag-picker { overflow: hidden; position: relative }
+.og-ag-picker input { position: absolute; inset: -6px; opacity: 0; cursor: pointer }
+
+/* Lite / no-WebGL fallback: CSS backdrop-filter glass */
+html[data-glass="1"][data-glass-tier="lite"] .card,
+html[data-glass="1"][data-glass-tier="lite"] .og-glass-lab-card,
+html[data-glass="1"][data-glass-tier="lite"] #tabbar,
+html[data-glass="1"][data-glass-tier="off"] .card {
+  background: rgba(14, 16, 22, 0.72);
+  background: color-mix(in srgb, var(--ag-tint, #9FC8C0) calc(var(--ag-opacity, 0.10) * 100%), rgba(14, 16, 22, 0.72));
+  -webkit-backdrop-filter: blur(var(--ag-blur, 2px)) saturate(1.12);
+  backdrop-filter: blur(var(--ag-blur, 2px)) saturate(1.12);
+  box-shadow: 0 10px 28px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.45);
+}
 .og-lab-sliders { display: grid; gap: 8px; margin-top: 10px }
 .og-lab-s { display: grid; gap: 3px; font-size: 12.5px; color: var(--label-2) }
 .og-lab-s span { display: flex; justify-content: space-between }
@@ -333,9 +384,9 @@ html[data-theme="light"] .og-imap-vp .bm-sil { fill: rgba(15,23,42,.12); stroke:
   height: 66px;
   padding: 6px;
   border-radius: 30px;
-  border: 1px solid var(--sep);
-  background: var(--bg-el);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.44);
+  border: 0;
+  background: transparent;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.45);
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
@@ -470,6 +521,47 @@ html[data-anim-mode="reduced"] * { animation-duration: 120ms !important; transit
 html[data-anim-mode="off"] *, html[data-ng-motion="0"] * { animation: none !important; transition: none !important }
 @media (prefers-reduced-motion: reduce) {
   .og-tab-panel, .og-meal-expand, #tabbar.og-float-bar .og-tab-indicator { animation: none !important; transition: none !important }
+}
+
+/* Buttons and chips: centred labels, no overflow, AirGlass press scale. */
+html[data-glass="1"] .btn,
+html[data-glass="1"] .chip,
+html[data-glass="1"] .ng-btn,
+html[data-glass="1"] .ng-chip,
+html[data-glass="1"] .seg button,
+html[data-glass="1"] .ng-seg button,
+.btn, .chip, .ng-btn, .ng-chip, .seg button, .ng-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  min-width: 0;
+}
+html[data-glass="1"] .btn,
+html[data-glass="1"] .chip,
+html[data-glass="1"] .ng-btn,
+html[data-glass="1"] .ng-chip {
+  -webkit-backdrop-filter: blur(var(--ag-blur, 2px)) saturate(1.12);
+  backdrop-filter: blur(var(--ag-blur, 2px)) saturate(1.12);
+  background: rgba(159, 200, 192, 0.10);
+  background: color-mix(in srgb, var(--ag-tint, #9FC8C0) calc(var(--ag-opacity, 0.10) * 100%), transparent);
+  box-shadow: 0 8px 20px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.45);
+  border-radius: 999px;
+}
+html[data-glass="1"] #tabbar.og-float-bar {
+  -webkit-backdrop-filter: blur(var(--ag-blur, 2px)) saturate(1.12);
+  backdrop-filter: blur(var(--ag-blur, 2px)) saturate(1.12);
+}
+.ag-spring { transform-origin: center center; will-change: transform; }
+#tabbar.og-float-bar > button span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Accessibility helper */

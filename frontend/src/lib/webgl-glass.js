@@ -1,11 +1,5 @@
-// Shared full-screen WebGL SDF Liquid Glass engine (P0.1 + P0.4 + P3.15).
-// One single WebGL context renders:
-//   1. The live background / AMOLED ambient / custom wallpaper texture
-//   2. Per-pixel rounded-rectangle SDF glass panes for every visible card/bar/preview rect
-//      with a C1-continuous convex bevel (slope & value hit 0 cleanly where bevel meets flat center),
-//      Fresnel edge glow, directional specular highlight reacting to scroll/tilt, faint tint,
-//      soft outer shadow, and optional subtle outermost-rim chromatic aberration (OFF by default).
-// Zero CSS blur, zero stretched SVG displacement maps, zero NaN normals.
+// Shared WebGL background renderer. Glass panes are shaded separately with the
+// AirGlass liquid-glass shader (lib/airglass-shaders.js) after a Gaussian blur pass.
 
 export const MAX_GLASS_RECTS = 16
 
@@ -232,81 +226,7 @@ void main() {
   // CSS pixels from top-left (matches getBoundingClientRect() exactly)
   vec2 cssSize = uRes / uDpr;
   vec2 p = vec2(gl_FragCoord.x / uDpr, cssSize.y - gl_FragCoord.y / uDpr);
-
   vec3 col = sampleBackground(p);
-
-  // Subtle ambient shadow pass + per-pixel SDF Liquid Glass refraction pass
-  vec2 lightDir = normalize(vec2(-0.55 + uTilt.x * 0.35, -0.78 + uTilt.y * 0.25 + clamp(uScroll * 0.0005, -0.2, 0.2)));
-
-  for (int i = 0; i < ${MAX_GLASS_RECTS}; i++) {
-    if (i >= uRectCount) break;
-    vec4 rc = uRects[i];
-    vec2 halfSize = rc.zw * 0.5;
-    vec2 center = rc.xy + halfSize;
-    vec2 lp = p - center;
-    float d = sdRoundBox(lp, halfSize, uRadii[i]);
-
-    // Soft outer drop shadow (outside the glass pane)
-    if (d > 0.0 && d < 28.0) {
-      float shadow = exp(-d * 0.14) * (uLightTheme == 1 ? 0.10 : 0.32);
-      col *= (1.0 - shadow);
-    }
-
-    // Inside the glass pane: C1 convex bevel refraction + Fresnel + directional specular highlight
-    if (d <= 0.0) {
-      float bev = max(uBevel, 4.0);
-      // Approximate SDF outward normal analytically (finite differences in CSS px)
-      float e = 1.0;
-      float gx = sdRoundBox(lp + vec2(e, 0.0), halfSize, uRadii[i]) - d;
-      float gy = sdRoundBox(lp + vec2(0.0, e), halfSize, uRadii[i]) - d;
-      float gl = length(vec2(gx, gy));
-      vec2 n2 = gl > 0.0001 ? vec2(gx, gy) / gl : vec2(0.0, -1.0);
-
-      // t = 0 where bevel meets flat center, 1 at outer rim edge
-      float t = clamp(1.0 + d / bev, 0.0, 1.0);
-      // Smooth derivative mask: value AND slope smoothly vanish at t = 0!
-      float slope = t * t * (3.0 - 2.0 * t);
-      float rimBand = smoothstep(0.0, 1.0, t);
-
-      // Surface bending displacement in CSS pixels (fades cleanly to 0 in flat center)
-      float strength = uRefraction * uThickness * 22.0 * slope;
-      vec2 refractOffset = -n2 * strength;
-
-      vec3 refr;
-      if (uCa > 0.001) {
-        // Subtle chromatic aberration limited strictly to the outermost rim.
-        float caAmt = uCa * smoothstep(0.55, 1.0, t) * 3.5;
-        vec2 offR = refractOffset - n2 * caAmt;
-        vec2 offB = refractOffset + n2 * caAmt;
-        refr = vec3(
-          sampleBackground(p + offR).r,
-          sampleBackground(p + refractOffset).g,
-          sampleBackground(p + offB).b
-        );
-      } else {
-        refr = sampleBackground(p + refractOffset);
-      }
-
-      // Faint glass body tint (high contrast behind text)
-      vec3 bodyTint = uLightTheme == 1 ? vec3(1.0) : vec3(0.08, 0.09, 0.12);
-      float tintAlpha = uLightTheme == 1 ? 0.56 : 0.42;
-      vec3 glassCol = mix(refr, bodyTint, tintAlpha);
-
-      // Soft Fresnel edge glow (outer rim catches light)
-      float fresnel = pow(rimBand, 3.0) * (uLightTheme == 1 ? 0.38 : 0.24) * uThickness;
-      glassCol += vec3(1.0) * fresnel;
-
-      // One directional specular highlight reacting gently to scroll & tilt
-      float specAlign = max(dot(n2, lightDir), 0.0);
-      float spec = pow(specAlign, 5.0) * smoothstep(0.35, 1.0, t) * uHighlight * 0.42;
-      glassCol += vec3(1.0) * spec;
-
-      // Smooth anti-aliased inner edge blend (1.5 px AA, zero hard inset line!)
-      float aa = clamp(-d / 1.25, 0.0, 1.0);
-      col = mix(col, glassCol, aa);
-    }
-  }
-
   gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
 }
 `

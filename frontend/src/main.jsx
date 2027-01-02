@@ -12,6 +12,7 @@ import './coach.css'
 import './index.css'
 import './glass.css'
 import { initLook } from './lib/look.js'
+import { installGlassMotion } from './lib/glass-motion.js'
 import { applyMacroColors, loadMacroColors } from './lib/nutrition/macro-colors.js'
 import { hideBoot, handOverFromLaunchScreen } from './lib/boot.js'
 
@@ -21,6 +22,7 @@ window.addEventListener('error', hideBoot, { once: true })
 handOverFromLaunchScreen()
 
 initLook()
+installGlassMotion()
 applyMacroColors(loadMacroColors())
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'

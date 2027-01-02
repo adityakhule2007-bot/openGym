@@ -1,62 +1,72 @@
 import { useEffect, useRef } from 'react'
-import { DEFAULT_GLASS_PARAMS, setLook, useLook } from '../lib/look.js'
+import { setLook, useLook } from '../lib/look.js'
 import { registerGlassElement } from '../lib/webgl-glass.js'
+import {
+  AIRGLASS_DEFAULTS, AIRGLASS_PRESET_IDS, AIRGLASS_RANGES,
+  TINT_SWATCHES, applyPreset, matchPreset, normalizeGlass,
+} from '../lib/airglass.js'
 
-// Single-card interactive Liquid Glass Lab (P0.1):
-// Lets the user inspect the rebuilt per-pixel WebGL SDF glass on ONE card with live controls
-// for thickness, bevel width, refraction, highlight, chromatic aberration (off by default),
-// and scope ("Preview card only" vs "All cards").
+const PRESET_LABEL = { clear: 'Clear', frosted: 'Frosted', deep: 'Deep', prism: 'Prism', solid: 'Solid' }
+
+function Slider({ label, value, range, display, onChange }) {
+  return <label className="og-lab-s">
+    <span>{label} <b>{display}</b></span>
+    <input type="range" min={range.min} max={range.max} step={range.step} value={value} onChange={e => onChange(e.target.value)} />
+  </label>
+}
+
+// AirGlass controls: live preview, five presets, and the same sliders as AirGlass.
 export default function GlassLabCard() {
   const cardRef = useRef(null)
   const look = useLook()
-  const p = look.glassParams || DEFAULT_GLASS_PARAMS
+  const p = normalizeGlass(look.airglass || look.glassParams)
+  const preset = matchPreset(p)
 
   useEffect(() => registerGlassElement(cardRef.current), [])
 
-  const setParam = (key, val) => setLook({ glassParams: { [key]: Number(val) } })
+  const patch = next => setLook({ airglass: next })
 
   return <div className="og-glass-lab-wrap">
-    <div ref={cardRef} className="card og-glass-lab-card" data-glass-lab="1">
-      <div className="og-brief-kicker">Liquid Glass Lab (Full WebGL SDF)</div>
-      <h3 style={{ margin: '4px 0 4px', fontSize: 18 }}>Single-card shader preview</h3>
-      <p className="muted small" style={{ margin: 0 }}>
-        Per-pixel rounded-rect SDF computed at device pixel ratio with a C¹ convex bevel (zero inset edge lines, zero CSS blur).
-      </p>
-      <div className="og-lab-sliders">
-        <label className="og-lab-s">
-          <span>Thickness <b>{p.thickness.toFixed(2)}</b></span>
-          <input type="range" min="0.1" max="1.2" step="0.05" value={p.thickness} onChange={e => setParam('thickness', e.target.value)} />
-        </label>
-        <label className="og-lab-s">
-          <span>Bevel width <b>{Math.round(p.bevel)} px</b></span>
-          <input type="range" min="6" max="42" step="1" value={p.bevel} onChange={e => setParam('bevel', e.target.value)} />
-        </label>
-        <label className="og-lab-s">
-          <span>Refraction <b>{p.refraction.toFixed(2)}</b></span>
-          <input type="range" min="0" max="1" step="0.05" value={p.refraction} onChange={e => setParam('refraction', e.target.value)} />
-        </label>
-        <label className="og-lab-s">
-          <span>Highlight <b>{p.highlight.toFixed(2)}</b></span>
-          <input type="range" min="0" max="1" step="0.05" value={p.highlight} onChange={e => setParam('highlight', e.target.value)} />
-        </label>
+    <div className="og-ag-preview-stage" aria-hidden="true">
+      <div className="og-ag-stripes" />
+      <div ref={cardRef} className="card og-glass-lab-card" data-glass-lab="1">
+        <div className="og-brief-kicker">AirGlass</div>
+        <h3 style={{ margin: '4px 0 4px', fontSize: 18 }}>Liquid glass preview</h3>
+        <p className="muted small" style={{ margin: 0 }}>Same refraction, dispersion, blur, tint and specular as AirGlass.</p>
       </div>
-      <div className="ng-seg" style={{ marginTop: 10, marginBottom: 6 }} role="radiogroup" aria-label="Shader scope">
-        <button role="radio" aria-checked={look.glassScope === 'preview'} className={look.glassScope === 'preview' ? 'on' : ''} onClick={() => setLook({ glassScope: 'preview' })}>
-          This card only
+    </div>
+
+    <div className="og-ag-presets" role="radiogroup" aria-label="Glass presets">
+      {AIRGLASS_PRESET_IDS.map(id => (
+        <button key={id} role="radio" aria-checked={preset === id} className={'ng-chip' + (preset === id ? ' on' : '')}
+          onClick={() => patch(applyPreset(p, id))}>
+          {PRESET_LABEL[id]}
         </button>
-        <button role="radio" aria-checked={look.glassScope === 'all'} className={look.glassScope === 'all' ? 'on' : ''} onClick={() => setLook({ glassScope: 'all' })}>
-          All cards
-        </button>
-      </div>
-      <div className="row between" style={{ marginTop: 6 }}>
-        <label className="ng-toggle" style={{ fontSize: 13.5 }}>
-          <input type="checkbox" checked={look.chromatic} onChange={e => setLook({ chromatic: e.target.checked })} />
-          Rim chromatic aberration (subtle)
-        </label>
-        <button className="ng-chip ghost" onClick={() => setLook({ glassParams: { ...DEFAULT_GLASS_PARAMS }, chromatic: false })}>
-          Reset
-        </button>
-      </div>
+      ))}
+    </div>
+
+    <div className="og-lab-sliders">
+      <Slider label="Blur" value={p.blurDp} range={AIRGLASS_RANGES.blurDp} display={`${Math.round(p.blurDp)} dp`} onChange={v => patch({ blurDp: Number(v) })} />
+      <Slider label="Refraction" value={p.refraction} range={AIRGLASS_RANGES.refraction} display={p.refraction.toFixed(2)} onChange={v => patch({ refraction: Number(v) })} />
+      <Slider label="Dispersion" value={p.dispersion} range={AIRGLASS_RANGES.dispersion} display={p.dispersion.toFixed(2)} onChange={v => patch({ dispersion: Number(v) })} />
+      <Slider label="Opacity" value={p.opacity} range={AIRGLASS_RANGES.opacity} display={p.opacity.toFixed(2)} onChange={v => patch({ opacity: Number(v) })} />
+      <Slider label="Corner radius" value={p.cornerDp} range={AIRGLASS_RANGES.cornerDp} display={`${Math.round(p.cornerDp)} dp`} onChange={v => patch({ cornerDp: Number(v) })} />
+      <Slider label="Specular" value={p.specular} range={AIRGLASS_RANGES.specular} display={p.specular.toFixed(2)} onChange={v => patch({ specular: Number(v) })} />
+    </div>
+
+    <div className="og-ag-swatches" role="radiogroup" aria-label="Glass tint">
+      {TINT_SWATCHES.map(hex => (
+        <button key={hex} role="radio" aria-checked={p.tint.toUpperCase() === hex} aria-label={hex}
+          className={'og-ag-swatch' + (p.tint.toUpperCase() === hex ? ' on' : '')}
+          style={{ background: hex }} onClick={() => patch({ tint: hex })} />
+      ))}
+      <label className="og-ag-swatch og-ag-picker" aria-label="Custom tint">
+        <input type="color" value={p.tint} onChange={e => patch({ tint: e.target.value })} />
+      </label>
+    </div>
+
+    <div className="row between" style={{ marginTop: 8 }}>
+      <button className="ng-chip ghost" onClick={() => patch({ ...AIRGLASS_DEFAULTS })}>Reset</button>
     </div>
   </div>
 }

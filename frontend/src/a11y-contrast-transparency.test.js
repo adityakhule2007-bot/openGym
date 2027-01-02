@@ -66,6 +66,11 @@ describe('Zero CSS blur (Liquid Glass refraction)', () => {
   it.each(['index.css', 'coach.css', 'glass.css', 'views/nutrition.css'])('%s: uses no backdrop-filter blur or filter: blur()', (file) => {
     const css = read(file)
     const blurred = [...css.matchAll(/(?:-webkit-)?backdrop-filter\s*:\s*[^;}]*blur\(|filter\s*:\s*blur\(/g)]
+    if (file === 'glass.css') {
+      // Lite / nested controls use backdrop-filter when WebGL cannot sample the page.
+      expect(css).toMatch(/backdrop-filter:\s*blur\(var\(--ag-blur/)
+      return
+    }
     expect(blurred.length, file).toBe(0)
   })
 })

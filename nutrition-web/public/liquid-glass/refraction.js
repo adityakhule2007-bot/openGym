@@ -177,8 +177,8 @@
     // Regular glass bends a strongly blurred picture; clear glass bends a sharp
     // one (that is where text visibly curves at the rim).
     var isClear = el.classList.contains('glass-clear');
-    var blur = readNumber(el, 'data-refract-blur', isClear ? 0.5 : 10);
-    var dispersion = Math.max(0, Math.min(0.2, readNumber(el, 'data-refract-dispersion', 0.04)));
+    var blur = readNumber(el, 'data-refract-blur', isClear ? 2 : 2);
+    var dispersion = Math.max(0, Math.min(0.6, readNumber(el, 'data-refract-dispersion', 0.22)));
     var magnify = readNumber(el, 'data-refract-magnify', 0);
     var scale = Math.round(bezel * 1.2 * strength);   // max shift = scale / 2
 
@@ -242,7 +242,7 @@
     }
     ensureDefs().appendChild(filter);
 
-    var value = 'url(#' + id + ') blur(' + blur + 'px) saturate(170%)';
+    var value = 'url(#' + id + ') blur(' + blur + 'px) saturate(112%)';
     var next = { key: key, id: id, mode: mode };
     if (mode === 'backdrop') {
       el.style.setProperty('backdrop-filter', value);
