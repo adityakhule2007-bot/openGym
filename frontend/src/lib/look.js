@@ -2,6 +2,7 @@
 // glass tuning parameters, tint, AMOLED black, live backgrounds, and wallpaper mode.
 import { useSyncExternalStore } from 'react'
 import { detectGlassTier } from './liquid-glass.js'
+import { AIRGLASS_DEFAULTS, loadAirGlass, normalizeGlass, saveAirGlass } from './airglass.js'
 
 const KEYS = {
   glass: 'opengym:glass',
@@ -31,25 +32,13 @@ export const TINTS = [
 export const GLASS_TIERS = ['auto', 'full', 'lite', 'off']
 export const WALLPAPER_MODES = ['wave', 'droplets', 'aurora', 'ember', 'emerald', 'metal', 'custom', 'none']
 export const ANIM_MODES = ['full', 'reduced', 'off']
-export const DEFAULT_GLASS_PARAMS = { thickness: 0.65, bevel: 22, refraction: 0.45, highlight: 0.42 }
+export const DEFAULT_GLASS_PARAMS = { ...AIRGLASS_DEFAULTS }
 
 const read = k => { try { return localStorage.getItem(KEYS[k]) } catch { return null } }
 const write = (k, v) => { try { localStorage.setItem(KEYS[k], v) } catch { /* ignore */ } }
 
 function loadGlassParams() {
-  try {
-    const raw = read('glassParams')
-    if (raw) {
-      const p = JSON.parse(raw)
-      return {
-        thickness: Number.isFinite(p.thickness) ? p.thickness : DEFAULT_GLASS_PARAMS.thickness,
-        bevel: Number.isFinite(p.bevel) ? p.bevel : DEFAULT_GLASS_PARAMS.bevel,
-        refraction: Number.isFinite(p.refraction) ? p.refraction : DEFAULT_GLASS_PARAMS.refraction,
-        highlight: Number.isFinite(p.highlight) ? p.highlight : DEFAULT_GLASS_PARAMS.highlight,
-      }
-    }
-  } catch { /* ignore */ }
-  return { ...DEFAULT_GLASS_PARAMS }
+  return loadAirGlass()
 }
 
 const load = () => {
@@ -68,6 +57,7 @@ const load = () => {
     tier: GLASS_TIERS.includes(tier) ? tier : 'auto',
     glassScope: scope === 'preview' ? 'preview' : 'all',
     glassParams: loadGlassParams(),
+    airglass: loadGlassParams(),
     wallpaper: WALLPAPER_MODES.includes(wp) ? wp : (read('wave') === '0' ? 'none' : 'wave'),
     tint: TINTS.some(x => x.id === tint) ? tint : 'noir',
     animMode: ANIM_MODES.includes(anim) ? anim : 'full',
@@ -91,6 +81,16 @@ function apply(l) {
   d.glassTier = resolvedTier
   d.glassScope = l.glassScope
   d.wallpaper = l.wallpaper
+  const g = normalizeGlass(l.airglass || l.glassParams)
+  const root = document.documentElement.style
+  root.setProperty('--ag-blur', g.blurDp + 'px')
+  root.setProperty('--ag-corner', g.cornerDp + 'px')
+  root.setProperty('--ag-tint', g.tint)
+  root.setProperty('--ag-opacity', String(g.opacity))
+  root.setProperty('--ag-specular', String(g.specular))
+  root.setProperty('--r-card', g.cornerDp + 'px')
+  if (g.opacity < 0.2 && g.blurDp < 6) d.glassScrim = '1'
+  else delete d.glassScrim
   d.animMode = l.animMode
   if (l.animMode === 'off') d.ngMotion = '0'
   else if (l.animMode === 'reduced') d.ngMotion = 'reduced'
@@ -105,15 +105,17 @@ export function setLook(patch) {
   if (!GLASS_TIERS.includes(next.tier)) next.tier = 'auto'
   if (!WALLPAPER_MODES.includes(next.wallpaper)) next.wallpaper = 'wave'
   if (!ANIM_MODES.includes(next.animMode)) next.animMode = 'full'
-  if (patch.glassParams) {
-    next.glassParams = { ...look.glassParams, ...patch.glassParams }
-    write('glassParams', JSON.stringify(next.glassParams))
+  if (patch.glassParams || patch.airglass) {
+    next.airglass = normalizeGlass({ ...look.airglass, ...(patch.airglass || patch.glassParams) })
+    next.glassParams = next.airglass
+    saveAirGlass(next.airglass)
+    write('glassParams', JSON.stringify(next.airglass))
   }
   if ('wave' in patch && !('wallpaper' in patch)) {
     next.wallpaper = patch.wave ? (next.wallpaper === 'none' ? 'wave' : next.wallpaper) : 'none'
   }
   for (const k of Object.keys(patch)) {
-    if (k === 'glassParams') continue
+    if (k === 'glassParams' || k === 'airglass') continue
     write(k, typeof next[k] === 'boolean' ? (next[k] ? '1' : '0') : next[k])
   }
   if ('wallpaper' in patch || 'wave' in patch) write('wallpaper', next.wallpaper)
